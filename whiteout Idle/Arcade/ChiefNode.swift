@@ -3,10 +3,11 @@
 //  whiteout Idle
 //
 //  The playable chief: joystick-driven, carries a tall swaying stack of
-//  planks/meat on his back (the signature "arcade idle" tower), and swings
-//  an axe at trees and bears.
+//  intentional haul cargo, and swings an axe at trees and bears. Produced
+//  food is buffered at camp stations instead of silently filling this pack.
 //
 
+import Foundation
 import SpriteKit
 
 /// A layered, procedural contact shadow for characters. The broad translucent
@@ -276,6 +277,7 @@ final class ChiefNode: SKNode {
         body.xScale = facing
 
         updateStack(dt: dt, moving: moving, baseLift: motionRoot.position.y)
+        CampLogisticsController.shared.update(chief: self, dt: dt)
     }
 
     /// The tower on the chief's back. Items chase the point above the item
@@ -318,8 +320,22 @@ final class ChiefNode: SKNode {
 
     func hasItem(_ kind: CarryKind) -> Bool { stack.contains { $0.kind == kind } }
 
-    /// Adds an item with a little hop so pickups feel physical.
+    /// Production calls this API. Raw and cooked meat are first offered to
+    /// their typed camp buffers; only deliberate withdrawals enter the pack.
     func addItem(_ kind: CarryKind) {
+        if CampLogisticsController.shared.acceptProduced(kind: kind, from: self) {
+            return
+        }
+        addItemDirect(kind)
+    }
+
+    /// Storage withdrawals use this route so they cannot immediately bounce
+    /// back into the same output buffer.
+    func addItemFromStorage(_ kind: CarryKind) {
+        addItemDirect(kind)
+    }
+
+    private func addItemDirect(_ kind: CarryKind) {
         let item = CarryItemNode(kind: kind)
         var y: CGFloat = 86
         for existing in stack.suffix(maxVisibleStackItems) { y += existing.kind.stackHeight }
@@ -450,5 +466,386 @@ final class ChiefNode: SKNode {
         } else {
             healthBar.run(SKAction.fadeOut(withDuration: 0.35))
         }
+    }
+}
+
+// MARK: - Buffered camp logistics
+
+/// A compact, typed station buffer. The left circle stores matching cargo and
+/// the right circle takes it, making transfers deliberate without modal UI.
+private final class BufferedStorageNode: SKNode {
+    let kind: CarryKind
+    private let countLabel = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+    private let backlogLabel = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
+    private let takePad = SKShapeNode(circleOfRadius: 25)
+    private let storePad = SKShapeNode(circleOfRadius: 25)
+
+    var takePosition: CGPoint { CGPoint(x: position.x + 66, y: position.y - 4) }
+    var storePosition: CGPoint { CGPoint(x: position.x - 66, y: position.y - 4) }
+
+    init(title: String, kind: CarryKind) {
+        self.kind = kind
+        super.init()
+
+        let shadow = SKShapeNode(ellipseOf: CGSize(width: 126, height: 34))
+        shadow.fillColor = SKColor(red: 0.06, green: 0.10, blue: 0.15, alpha: 0.16)
+        shadow.strokeColor = .clear
+        shadow.position = CGPoint(x: 0, y: -19)
+        shadow.zPosition = -3
+        addChild(shadow)
+
+        let body = SKShapeNode(rectOf: CGSize(width: 116, height: 74), cornerRadius: 16)
+        body.fillColor = SKColor(red: 0.30, green: 0.20, blue: 0.12, alpha: 0.96)
+        body.strokeColor = SKColor(red: 0.84, green: 0.64, blue: 0.35, alpha: 1)
+        body.lineWidth = 4
+        addChild(body)
+
+        let slatColor = SKColor(red: 0.58, green: 0.37, blue: 0.18, alpha: 1)
+        for y in [-20, 0, 20] as [CGFloat] {
+            let slat = SKSpriteNode(color: slatColor, size: CGSize(width: 103, height: 6))
+            slat.position = CGPoint(x: 0, y: y)
+            slat.zPosition = 1
+            addChild(slat)
+        }
+
+        let icon = CarryItemNode.makeVisual(kind: kind)
+        icon.position = CGPoint(x: 0, y: 7)
+        icon.setScale(0.9)
+        icon.zPosition = 4
+        addChild(icon)
+
+        let titleLabel = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+        titleLabel.text = title
+        titleLabel.fontSize = 13
+        titleLabel.fontColor = .white
+        titleLabel.position = CGPoint(x: 0, y: 49)
+        titleLabel.zPosition = 5
+        addChild(titleLabel)
+
+        countLabel.fontSize = 13
+        countLabel.fontColor = .white
+        countLabel.position = CGPoint(x: 0, y: -53)
+        countLabel.zPosition = 5
+        addChild(countLabel)
+
+        backlogLabel.fontSize = 10
+        backlogLabel.fontColor = SKColor(red: 1.0, green: 0.76, blue: 0.30, alpha: 1)
+        backlogLabel.position = CGPoint(x: 0, y: -68)
+        backlogLabel.zPosition = 5
+        addChild(backlogLabel)
+
+        configurePad(storePad, text: "STORE", x: -66,
+                     color: SKColor(red: 0.25, green: 0.63, blue: 0.82, alpha: 0.86))
+        configurePad(takePad, text: "TAKE", x: 66,
+                     color: SKColor(red: 0.25, green: 0.78, blue: 0.42, alpha: 0.86))
+
+        zPosition = 25
+    }
+
+    required init?(coder aDecoder: NSCoder) { fatalError("init(coder:) not used") }
+
+    private func configurePad(_ pad: SKShapeNode, text: String, x: CGFloat, color: SKColor) {
+        pad.fillColor = color
+        pad.strokeColor = SKColor(white: 1, alpha: 0.9)
+        pad.lineWidth = 2.5
+        pad.position = CGPoint(x: x, y: -4)
+        pad.zPosition = -1
+        addChild(pad)
+
+        let label = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+        label.text = text
+        label.fontSize = 8
+        label.fontColor = .white
+        label.verticalAlignmentMode = .center
+        label.position = CGPoint(x: 0, y: -1)
+        pad.addChild(label)
+    }
+
+    func setStock(count: Int, capacity: Int, backlog: Int) {
+        countLabel.text = "\(count)/\(capacity)"
+        backlogLabel.text = backlog > 0 ? "+\(backlog) WAITING" : ""
+        takePad.alpha = count > 0 ? 1 : 0.35
+        storePad.alpha = 1
+    }
+
+    func pulse() {
+        removeAction(forKey: "pulse")
+        setScale(1)
+        run(SKAction.sequence([
+            SKAction.scale(to: 1.06, duration: 0.08),
+            SKAction.scale(to: 1.0, duration: 0.12)
+        ]), withKey: "pulse")
+    }
+}
+
+/// Owns the first logistics layer without making GameScene a second economy.
+/// It persists typed station stock, routes production away from the backpack,
+/// and exposes reversible TAKE / STORE interactions around each buffer.
+private final class CampLogisticsController {
+    static let shared = CampLogisticsController()
+
+    private let economy = Economy.shared
+    private let defaults = UserDefaults.standard
+    private let rawStockKey = "arcade.logistics.gameSled.raw.v1"
+    private let rawBacklogKey = "arcade.logistics.gameSled.backlog.v1"
+    private let readyStockKey = "arcade.logistics.readyRack.meals.v1"
+    private let readyBacklogKey = "arcade.logistics.readyRack.backlog.v1"
+
+    private weak var campParent: SKNode?
+    private var gameSled: BufferedStorageNode?
+    private var readyRack: BufferedStorageNode?
+
+    private var rawStock: Int
+    private var rawBacklog: Int
+    private var readyStock: Int
+    private var readyBacklog: Int
+    private var transferCooldown: TimeInterval = 0
+
+    private init() {
+        rawStock = max(0, defaults.integer(forKey: rawStockKey))
+        rawBacklog = max(0, defaults.integer(forKey: rawBacklogKey))
+        readyStock = max(0, defaults.integer(forKey: readyStockKey))
+        readyBacklog = max(0, defaults.integer(forKey: readyBacklogKey))
+    }
+
+    private var rawCapacity: Int {
+        6 + (economy.isBuilt("expand") ? 2 : 0) + economy.frontierLevel(for: .supplyDepot) * 6
+    }
+
+    private var readyCapacity: Int {
+        6 + economy.frontierLevel(for: .fieldKitchen) * 3
+            + economy.frontierLevel(for: .counterRacks) * 2
+    }
+
+    /// Returns true when the produced item was captured by a typed station.
+    /// Planks and fish retain their existing routes.
+    func acceptProduced(kind: CarryKind, from chief: ChiefNode) -> Bool {
+        switch kind {
+        case .rawMeat:
+            guard economy.isBuilt("hunt") else { return false }
+            ensureAttached(to: chief)
+            depositRawProduced()
+            animateProduced(kind: kind, from: chief, to: gameSled)
+            return true
+        case .cookedMeat:
+            guard economy.isBuilt("fire") else { return false }
+            ensureAttached(to: chief)
+            depositReadyProduced()
+            animateProduced(kind: kind, from: chief, to: readyRack)
+            return true
+        case .plank, .rawFish, .cookedFish:
+            return false
+        }
+    }
+
+    func update(chief: ChiefNode, dt: TimeInterval) {
+        ensureAttached(to: chief)
+        refreshNodes()
+
+        guard let campParent, chief.parent === campParent else { return }
+        transferCooldown = max(0, transferCooldown - dt)
+        guard transferCooldown <= 0 else { return }
+
+        if let gameSled, economy.isBuilt("hunt") {
+            if distance(chief.position, gameSled.storePosition) < 42,
+               let item = chief.popItem(.rawMeat) {
+                transferCooldown = 0.14
+                storeRaw(item: item, from: chief, at: gameSled)
+                return
+            }
+            if distance(chief.position, gameSled.takePosition) < 42,
+               chief.canCarryMore(capacity: economy.carryCapacity),
+               takeRaw() {
+                transferCooldown = 0.14
+                load(kind: .rawMeat, into: chief, from: gameSled)
+                return
+            }
+        }
+
+        if let readyRack, economy.isBuilt("fire") {
+            if distance(chief.position, readyRack.storePosition) < 42,
+               let item = chief.popItem(.cookedMeat) {
+                transferCooldown = 0.14
+                storeReady(item: item, from: chief, at: readyRack)
+                return
+            }
+            if distance(chief.position, readyRack.takePosition) < 42,
+               chief.canCarryMore(capacity: economy.carryCapacity),
+               takeReady() {
+                transferCooldown = 0.14
+                load(kind: .cookedMeat, into: chief, from: readyRack)
+            }
+        }
+    }
+
+    private func ensureAttached(to chief: ChiefNode) {
+        if campParent == nil, let parent = chief.parent {
+            campParent = parent
+        }
+        guard let campParent else { return }
+
+        if gameSled == nil {
+            let node = BufferedStorageNode(title: "GAME SLED", kind: .rawMeat)
+            node.position = CGPoint(x: -210, y: -360)
+            node.isHidden = !economy.isBuilt("hunt")
+            campParent.addChild(node)
+            gameSled = node
+        }
+        if readyRack == nil {
+            let node = BufferedStorageNode(title: "READY RACK", kind: .cookedMeat)
+            node.position = CGPoint(x: 135, y: 190)
+            node.isHidden = !economy.isBuilt("fire")
+            campParent.addChild(node)
+            readyRack = node
+        }
+    }
+
+    private func refreshNodes() {
+        promoteRawBacklog()
+        promoteReadyBacklog()
+        gameSled?.isHidden = !economy.isBuilt("hunt")
+        readyRack?.isHidden = !economy.isBuilt("fire")
+        gameSled?.setStock(count: rawStock, capacity: rawCapacity, backlog: rawBacklog)
+        readyRack?.setStock(count: readyStock, capacity: readyCapacity, backlog: readyBacklog)
+    }
+
+    private func depositRawProduced() {
+        if rawStock < rawCapacity { rawStock += 1 }
+        else { rawBacklog += 1 }
+        persist()
+        refreshNodes()
+        gameSled?.pulse()
+    }
+
+    private func depositReadyProduced() {
+        if readyStock < readyCapacity { readyStock += 1 }
+        else { readyBacklog += 1 }
+        persist()
+        refreshNodes()
+        readyRack?.pulse()
+    }
+
+    private func takeRaw() -> Bool {
+        promoteRawBacklog()
+        guard rawStock > 0 else { return false }
+        rawStock -= 1
+        promoteRawBacklog()
+        persist()
+        refreshNodes()
+        return true
+    }
+
+    private func takeReady() -> Bool {
+        promoteReadyBacklog()
+        guard readyStock > 0 else { return false }
+        readyStock -= 1
+        promoteReadyBacklog()
+        persist()
+        refreshNodes()
+        return true
+    }
+
+    private func promoteRawBacklog() {
+        let room = max(0, rawCapacity - rawStock)
+        let promoted = min(room, rawBacklog)
+        guard promoted > 0 else { return }
+        rawStock += promoted
+        rawBacklog -= promoted
+    }
+
+    private func promoteReadyBacklog() {
+        let room = max(0, readyCapacity - readyStock)
+        let promoted = min(room, readyBacklog)
+        guard promoted > 0 else { return }
+        readyStock += promoted
+        readyBacklog -= promoted
+    }
+
+    private func storeRaw(item: CarryItemNode, from chief: ChiefNode,
+                          at storage: BufferedStorageNode) {
+        if rawStock < rawCapacity { rawStock += 1 }
+        else { rawBacklog += 1 }
+        animateCarried(item: item, from: chief, to: storage)
+        persist()
+        refreshNodes()
+        storage.pulse()
+    }
+
+    private func storeReady(item: CarryItemNode, from chief: ChiefNode,
+                            at storage: BufferedStorageNode) {
+        if readyStock < readyCapacity { readyStock += 1 }
+        else { readyBacklog += 1 }
+        animateCarried(item: item, from: chief, to: storage)
+        persist()
+        refreshNodes()
+        storage.pulse()
+    }
+
+    private func load(kind: CarryKind, into chief: ChiefNode, from storage: BufferedStorageNode) {
+        chief.addItemFromStorage(kind)
+        guard let parent = campParent else { return }
+        let visual = CarryItemNode.makeVisual(kind: kind)
+        visual.position = storage.takePosition
+        visual.zPosition = 3000
+        parent.addChild(visual)
+        let target = CGPoint(x: chief.position.x, y: chief.position.y + 78)
+        let move = SKAction.move(to: target, duration: 0.20)
+        move.timingMode = .easeOut
+        visual.run(SKAction.sequence([
+            SKAction.group([move, SKAction.scale(to: 0.35, duration: 0.20)]),
+            SKAction.removeFromParent()
+        ]))
+        storage.pulse()
+    }
+
+    private func animateCarried(item: CarryItemNode, from chief: ChiefNode,
+                                to storage: BufferedStorageNode) {
+        guard let parent = campParent else {
+            item.removeFromParent()
+            return
+        }
+        let worldPosition = chief.convert(item.position, to: parent)
+        item.removeFromParent()
+        item.position = worldPosition
+        item.zPosition = 3000
+        parent.addChild(item)
+        let move = SKAction.move(to: storage.storePosition, duration: 0.20)
+        move.timingMode = .easeIn
+        item.run(SKAction.sequence([
+            SKAction.group([move, SKAction.scale(to: 0.35, duration: 0.20)]),
+            SKAction.removeFromParent()
+        ]))
+    }
+
+    private func animateProduced(kind: CarryKind, from chief: ChiefNode,
+                                 to storage: BufferedStorageNode?) {
+        guard let parent = campParent, let storage, chief.parent === parent else { return }
+        let visual = CarryItemNode.makeVisual(kind: kind)
+        visual.position = CGPoint(x: chief.position.x, y: chief.position.y + 68)
+        visual.setScale(0.68)
+        visual.alpha = 0
+        visual.zPosition = 3000
+        parent.addChild(visual)
+        let wait = SKAction.wait(forDuration: 0.22)
+        let appear = SKAction.fadeIn(withDuration: 0.05)
+        let move = SKAction.move(to: storage.position, duration: 0.27)
+        move.timingMode = .easeInEaseOut
+        visual.run(SKAction.sequence([
+            wait,
+            appear,
+            SKAction.group([move, SKAction.scale(to: 0.35, duration: 0.27)]),
+            SKAction.removeFromParent()
+        ]))
+    }
+
+    private func persist() {
+        defaults.set(rawStock, forKey: rawStockKey)
+        defaults.set(rawBacklog, forKey: rawBacklogKey)
+        defaults.set(readyStock, forKey: readyStockKey)
+        defaults.set(readyBacklog, forKey: readyBacklogKey)
+    }
+
+    private func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat {
+        hypot(a.x - b.x, a.y - b.y)
     }
 }
