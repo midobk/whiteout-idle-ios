@@ -302,6 +302,7 @@ final class ExpeditionCacheNode: SKNode {
     private let body: SKShapeNode
     private let lock: SKShapeNode
     private let glow: SKShapeNode
+    private let openRing = SKShapeNode()
     private(set) var secured = false
 
     init(id: String) {
@@ -363,9 +364,35 @@ final class ExpeditionCacheNode: SKNode {
             ])
         ])
         glow.run(SKAction.repeatForever(pulse), withKey: "cachePulse")
+
+        // Pry-open progress ring: fills clockwise while the chief works the
+        // lock, so the "hold your ground" moment is readable at a glance.
+        openRing.strokeColor = SKColor(red: 1.0, green: 0.85, blue: 0.35, alpha: 0.95)
+        openRing.lineWidth = 5
+        openRing.lineCap = .round
+        openRing.fillColor = .clear
+        openRing.glowWidth = 3
+        openRing.position = CGPoint(x: 0, y: 4)
+        openRing.zPosition = 6
+        addChild(openRing)
     }
 
     required init?(coder aDecoder: NSCoder) { fatalError("init(coder:) not used") }
+
+    /// 0…1 pry-open progress.  Zero hides the ring entirely.
+    func setOpeningProgress(_ fraction: CGFloat) {
+        let clamped = max(0, min(1, fraction))
+        guard clamped > 0 else {
+            openRing.path = nil
+            return
+        }
+        let path = CGMutablePath()
+        path.addArc(center: .zero, radius: 36,
+                    startAngle: .pi / 2,
+                    endAngle: .pi / 2 - clamped * .pi * 2,
+                    clockwise: true)
+        openRing.path = path
+    }
 
     func setSecured(_ secured: Bool) {
         self.secured = secured

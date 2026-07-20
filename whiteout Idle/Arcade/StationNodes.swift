@@ -8,6 +8,7 @@
 //
 
 import Foundation
+import SceneKit
 import SpriteKit
 
 enum ArcadeColor {
@@ -274,6 +275,7 @@ final class CookStation: SKNode {
     private var slots: [Slot] = Array(repeating: Slot(), count: Tuning.cookSlots)
     private var cookedPile: [(visual: SKNode, kind: CarryKind)] = []
     private var cookDuration: TimeInterval = Tuning.cookSeconds
+    private var cookedPileCapacity = Tuning.cookedPileMax
     private let slotOffsets: [CGPoint] = [
         CGPoint(x: -34, y: 52), CGPoint(x: -12, y: 62),
         CGPoint(x: 12, y: 62), CGPoint(x: 34, y: 52)
@@ -319,6 +321,12 @@ final class CookStation: SKNode {
         cookDuration = max(0.8, duration)
     }
 
+    /// Field Kitchen levels grow the visible output pile, so the oven can
+    /// stage more meals before the player hauls them to the counter.
+    func setCookedPileCapacity(_ value: Int) {
+        cookedPileCapacity = max(1, value)
+    }
+
     /// Puts one raw food item on the grill. Caller checks `hasFreeSlot`.
     func startCooking(_ rawKind: CarryKind = .rawMeat) {
         guard rawKind.cookedVersion != nil,
@@ -339,7 +347,7 @@ final class CookStation: SKNode {
         var finished = 0
         for index in slots.indices where slots[index].visual != nil {
             slots[index].remaining -= dt
-            if slots[index].remaining <= 0, cookedPile.count < Tuning.cookedPileMax,
+            if slots[index].remaining <= 0, cookedPile.count < cookedPileCapacity,
                let cookedKind = slots[index].rawKind?.cookedVersion {
                 let spot = slots[index].visual!
                 spot.removeFromParent()
@@ -377,8 +385,13 @@ final class CookStation: SKNode {
     }
 
     private func layoutCookedPile() {
+        // Two plate towers of up to seven meals each — a single 14-meal
+        // column would climb past the chimney.
         for (index, meal) in cookedPile.enumerated() {
-            meal.visual.position = CGPoint(x: 74, y: 6 + CGFloat(index) * 14)
+            let column = index / 7
+            let row = index % 7
+            meal.visual.position = CGPoint(x: 74 + CGFloat(column) * 27,
+                                           y: 6 + CGFloat(row) * 14)
             meal.visual.zPosition = 5 + CGFloat(index) * 0.01
         }
     }
@@ -735,14 +748,23 @@ final class AuroraBeaconNode: SKNode {
         mast.zPosition = 5
         addChild(mast)
 
+        // Soft halo behind the crystal keeps the beacon readable from afar.
         let core = SKShapeNode(circleOfRadius: 22)
-        core.fillColor = SKColor(red: 0.24, green: 0.94, blue: 0.92, alpha: 0.94)
-        core.strokeColor = SKColor(white: 1, alpha: 0.92)
-        core.lineWidth = 4
+        core.fillColor = SKColor(red: 0.24, green: 0.94, blue: 0.92, alpha: 0.42)
+        core.strokeColor = .clear
         core.glowWidth = 13 + CGFloat(min(6, max(1, level))) * 2
         core.position = CGPoint(x: 0, y: 164)
         core.zPosition = 7
         addChild(core)
+
+        // The beacon's heart is a real 3D gem (SK3DNode → SceneKit): a
+        // slowly spinning low-poly crystal whose facets catch the light.
+        // One 3D node in the whole scene keeps the render cost trivial.
+        let crystal = SK3DNode(viewportSize: CGSize(width: 72, height: 72))
+        crystal.scnScene = AuroraBeaconNode.makeCrystalScene()
+        crystal.position = core.position
+        crystal.zPosition = 7.5
+        addChild(crystal)
 
         let ringCount = min(4, max(1, level))
         for index in 0..<ringCount {
@@ -794,6 +816,61 @@ final class AuroraBeaconNode: SKNode {
     }
 
     required init?(coder aDecoder: NSCoder) { fatalError("init(coder:) not used") }
+
+    /// A minimal SceneKit scene: an emissive low-poly octahedron (two
+    /// four-sided cones) spinning on its axis, one dim omni light for the
+    /// facet shading, and a fixed camera.  No assets, transparent backdrop.
+    private static func makeCrystalScene() -> SCNScene {
+        let scene = SCNScene()
+        scene.background.contents = UIColor.clear
+
+        let material = SCNMaterial()
+        material.diffuse.contents = UIColor(red: 0.10, green: 0.55, blue: 0.60, alpha: 1)
+        material.emission.contents = UIColor(red: 0.16, green: 0.78, blue: 0.76, alpha: 1)
+        material.specular.contents = UIColor.white
+        material.lightingModel = .blinn
+
+        let gem = SCNNode()
+        let top = SCNCone(topRadius: 0, bottomRadius: 0.62, height: 0.95)
+        top.radialSegmentCount = 4
+        top.firstMaterial = material
+        let topNode = SCNNode(geometry: top)
+        topNode.position = SCNVector3(0, 0.475, 0)
+        gem.addChildNode(topNode)
+        let bottom = SCNCone(topRadius: 0.62, bottomRadius: 0, height: 0.95)
+        bottom.radialSegmentCount = 4
+        bottom.firstMaterial = material
+        let bottomNode = SCNNode(geometry: bottom)
+        bottomNode.position = SCNVector3(0, -0.475, 0)
+        gem.addChildNode(bottomNode)
+        gem.runAction(SCNAction.repeatForever(
+            SCNAction.rotateBy(x: 0, y: CGFloat.pi * 2, z: 0, duration: 6)
+        ))
+        // A slow bob keeps the gem alive even when the spin faces flat-on.
+        gem.runAction(SCNAction.repeatForever(SCNAction.sequence([
+            SCNAction.moveBy(x: 0, y: 0.12, z: 0, duration: 1.4),
+            SCNAction.moveBy(x: 0, y: -0.12, z: 0, duration: 1.4)
+        ])))
+        scene.rootNode.addChildNode(gem)
+
+        let light = SCNNode()
+        light.light = SCNLight()
+        light.light?.type = .omni
+        light.light?.intensity = 700
+        light.position = SCNVector3(1.4, 2.0, 2.2)
+        scene.rootNode.addChildNode(light)
+        let ambient = SCNNode()
+        ambient.light = SCNLight()
+        ambient.light?.type = .ambient
+        ambient.light?.intensity = 250
+        scene.rootNode.addChildNode(ambient)
+
+        let cameraNode = SCNNode()
+        cameraNode.camera = SCNCamera()
+        cameraNode.position = SCNVector3(0, 0, 3.1)
+        scene.rootNode.addChildNode(cameraNode)
+        return scene
+    }
 }
 
 // MARK: - Compact status UI

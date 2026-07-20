@@ -133,12 +133,20 @@ final class GameScene: SKScene {
         let id: String            // "guard.a" / "guard.b"
         var home: CGPoint
         var attackCooldown: TimeInterval = 0
+        /// Once a guard notices the chief prying a cache, it stays hostile
+        /// for the rest of the run — guards defend, they don't forget.
+        var alerted = false
+        var patrolPhase: TimeInterval = 0
     }
     private var expeditionBears: [ExpeditionBearAgent] = []
     private var expeditionObstacles: [ExpeditionObstacleNode] = []
     private var expeditionChiefHitCooldown: TimeInterval = 0
     private var expeditionChiefRespawnCooldown: TimeInterval = 0
     private var expeditionBubblesShown = false
+    /// Caches take a held pry-open, not a walk-by touch.  Guards interrupt.
+    private var cacheOpeningID: String?
+    private var cacheOpenProgress: TimeInterval = 0
+    private let cacheOpenSeconds: TimeInterval = 3.2
 
     private struct GroundPickup {
         let node: SKNode
@@ -168,6 +176,7 @@ final class GameScene: SKScene {
     private var sellSoundGate = 0
     private var shownFullChip = false
     private var toastShownForFirstPlank = false
+    private var shownOvenPileToast = false
     private let objectiveArrow = SKNode()
     private var objectiveArrowShown = false
     private let fullChip = SKNode()
@@ -228,6 +237,7 @@ final class GameScene: SKScene {
         cashHUD.zPosition = 30
         camOverlay.addChild(cashHUD)
         buildObjectiveArrow()
+        buildDistanceHaze()
 
         buildGround()
         buildRegionScenery()
@@ -838,6 +848,31 @@ final class GameScene: SKScene {
             y: max(bottomLimit, min(topLimit, onScreen.y))
         )
         objectiveArrow.zRotation = atan2(onScreen.y, onScreen.x)
+    }
+
+    /// A screen-space atmosphere band across the top of the viewport.  The
+    /// world "up" direction reads as distance, so fading it toward the sky
+    /// color gives the flat map a cheap sense of depth in every biome.
+    private func buildDistanceHaze() {
+        let hazeHeight = size.height * 0.30
+        let sky = UIColor(red: 0.88, green: 0.93, blue: 0.98, alpha: 1)
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 16, height: 128))
+        let image = renderer.image { context in
+            let colors = [sky.withAlphaComponent(0.85).cgColor,
+                          sky.withAlphaComponent(0).cgColor]
+            guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                                            colors: colors as CFArray,
+                                            locations: [0, 1]) else { return }
+            context.cgContext.drawLinearGradient(gradient,
+                                                 start: .zero,
+                                                 end: CGPoint(x: 0, y: 128),
+                                                 options: [])
+        }
+        let haze = SKSpriteNode(texture: SKTexture(image: image))
+        haze.size = CGSize(width: size.width + 4, height: hazeHeight)
+        haze.position = CGPoint(x: 0, y: size.height / 2 - hazeHeight / 2)
+        haze.zPosition = 3
+        camOverlay.addChild(haze)
     }
 
     private func hideObjectiveArrow() {
@@ -1683,7 +1718,7 @@ final class GameScene: SKScene {
             self.isWorldTransitioning = false
             let region = self.economy.unlockedExpeditionChapter?.region.title
                 ?? self.economy.regionTitle
-            self.showToast("\(region) EXPEDITION\nSecure 3 caches • Defeat 2 guards", duration: 3.2)
+            self.showToast("\(region) EXPEDITION\nHold your ground to pry caches open.\nThe guards will defend them!", duration: 3.6)
         }
     }
 
@@ -1695,10 +1730,15 @@ final class GameScene: SKScene {
         isWorldTransitioning = true
         joystick.end()
         joystickTouch = nil
+        let regionTitle = economy.unlockedExpeditionChapter?.region.title
+            ?? economy.regionTitle
         let reward = economy.claimExpeditionRewardIfEligible()
         economy.returnToCampFromExpedition()
         if reward > 0 {
-            showToast("EXPEDITION REWARD +$\(compactCash(reward))", duration: 3.0)
+            run(SoundManager.shared.action(for: .upgrade))
+            let totalBonus = economy.securedRegionCount * 4
+            showToast("\(regionTitle) SECURED!\n+$\(compactCash(reward)) • Worker income +\(totalBonus)% forever",
+                      duration: 4.2)
         }
         runFade(duration: 0.22) { [weak self] in
             guard let self else { return }
@@ -1723,6 +1763,9 @@ final class GameScene: SKScene {
             self.rebuildExpeditionTrailhead()
             self.refreshHUD(force: true)
             self.isWorldTransitioning = false
+            if reward > 0 {
+                self.celebrateCash(from: self.chief.position, bills: 10)
+            }
         }
     }
 
@@ -1851,7 +1894,7 @@ final class GameScene: SKScene {
         //    as the region's dedicated protectors.
         for placement in layout.guards {
             if run.defeatedGuardIDs.contains(placement.id) { continue }
-            let bear = BearNode(maxHitPoints: economy.bearMaxHealth)
+            let bear = BearNode(maxHitPoints: economy.expeditionGuardMaxHealth)
             bear.setScale(min(1.1, 0.92 + CGFloat(run.chapter - 1) * 0.035))
             bear.position = placement.position
             bear.setFacing(placement.facing)
@@ -1888,6 +1931,8 @@ final class GameScene: SKScene {
         expeditionBears.removeAll()
         expeditionReturnGate = nil
         expeditionBubblesShown = false
+        cacheOpeningID = nil
+        cacheOpenProgress = 0
     }
 
     /// Expedition update — section 4.2 + 7.  Mirrors the camp update
@@ -1897,7 +1942,7 @@ final class GameScene: SKScene {
         updateExpeditionChief(dt: dt)
         updateExpeditionCombat(dt: dt)
         updateExpeditionBears(dt: dt)
-        collectExpeditionCaches()
+        collectExpeditionCaches(dt: dt)
         expeditionChiefHitCooldown = max(0, expeditionChiefHitCooldown - dt)
         expeditionChiefRespawnCooldown = max(0, expeditionChiefRespawnCooldown - dt)
         combatToastCooldown = max(0, combatToastCooldown - dt)
@@ -2007,9 +2052,11 @@ final class GameScene: SKScene {
             let bear = agent.node
             guard !bear.isDefeated else { continue }
             agent.attackCooldown = max(0, agent.attackCooldown - dt)
+            agent.patrolPhase += dt
             let distance = bear.position.distance(to: chief.position)
             // Section 7.2: pursue chief inside 360 points, return home
             // otherwise; attack inside 88 points with 1.45s cooldown.
+            // Alerted guards pursue from anywhere at a hard-charging pace.
             if distance < 88, expeditionChiefRespawnCooldown <= 0 {
                 bear.setThreatened(true)
                 bear.animateWaddle(dt: dt, moving: false)
@@ -2025,10 +2072,19 @@ final class GameScene: SKScene {
                 continue
             }
             let target: CGPoint
-            if distance < 360 {
+            let speed: CGFloat
+            if agent.alerted {
                 target = chief.position
+                speed = 70
+            } else if distance < 360 {
+                target = chief.position
+                speed = bear.isRaging ? 59 : 45
             } else {
-                target = agent.home
+                // Off-duty guards amble a slow loop around their post so the
+                // map feels inhabited rather than staged.
+                target = CGPoint(x: agent.home.x + cos(agent.patrolPhase * 0.55) * 74,
+                                 y: agent.home.y + sin(agent.patrolPhase * 1.1) * 40)
+                speed = 26
             }
             let dx = target.x - bear.position.x
             let dy = target.y - bear.position.y
@@ -2039,7 +2095,6 @@ final class GameScene: SKScene {
                 expeditionBears[index] = agent
                 continue
             }
-            let speed: CGFloat = bear.isRaging ? 59 : 45
             let proposed = CGPoint(x: bear.position.x + dx / travel * speed * CGFloat(dt),
                                    y: bear.position.y + dy / travel * speed * CGFloat(dt))
             // Resolve bear path against bounds + obstacles.  Section 7.2
@@ -2060,7 +2115,11 @@ final class GameScene: SKScene {
               bear.position.distance(to: chief.position) < 132,
               expeditionChiefHitCooldown <= 0 else { return }
         expeditionChiefHitCooldown = 1.05
-        let damage = economy.bearAttackDamage
+        // A landed guard hit always breaks the pry-open channel — the
+        // player must answer the guard before working the lock.
+        let wasOpening = cacheOpeningID != nil
+        interruptCacheOpening()
+        let damage = economy.expeditionGuardDamage
         let downed = chief.takeDamage(damage)
         spawnRedImpact(at: chief.position)
         if downed {
@@ -2076,7 +2135,10 @@ final class GameScene: SKScene {
             showToast("The guards knocked you down!\nAll progress is preserved — try again.", duration: 2.8)
         } else if combatToastCooldown <= 0 {
             combatToastCooldown = 2.6
-            showToast("Bear attack! Upgrade your weapon at the camp Armory.", duration: 2.1)
+            showToast(wasOpening
+                ? "INTERRUPTED!\nDefeat the guard, then work the lock."
+                : "Guard attack! Upgrade your weapon at the camp Armory.",
+                duration: 2.1)
         }
         refreshExpeditionHUD(force: true)
     }
@@ -2108,36 +2170,72 @@ final class GameScene: SKScene {
                             SKAction.scale(to: 0.55, duration: 0.22)]),
             SKAction.removeFromParent()
         ]))
+        let defeated = economy.currentExpeditionRun?.defeatedGuardIDs.count ?? 0
+        showToast("GUARD DOWN \(min(defeated, 2))/2", duration: 2.0)
         announceRegionSecuredIfNeeded(previousPhase: phaseBefore)
         refreshExpeditionHUD(force: true)
     }
 
-    private func collectExpeditionCaches() {
+    /// Caches are defended objectives: the chief must hold his ground for
+    /// `cacheOpenSeconds` while a progress ring fills.  Leaving the cache
+    /// or taking a hit interrupts the work, and prying is loud — nearby
+    /// guards rage and close in to defend it.
+    private func collectExpeditionCaches(dt: TimeInterval) {
         guard activeExpeditionRun != nil else { return }
+        let nearby = expeditionCaches.first { !$0.value.secured &&
+            chief.position.distance(to: $0.value.position) < 58 }
+        guard let (id, cache) = nearby else {
+            interruptCacheOpening()
+            return
+        }
+        if cacheOpeningID != id {
+            interruptCacheOpening()
+            cacheOpeningID = id
+            cacheOpenProgress = 0
+        }
+        cacheOpenProgress += dt
+        cache.setOpeningProgress(CGFloat(cacheOpenProgress / cacheOpenSeconds))
+        alertGuards(near: cache.position)
+        guard cacheOpenProgress >= cacheOpenSeconds else { return }
+        cacheOpeningID = nil
+        cacheOpenProgress = 0
+        secureCache(id: id, cache: cache)
+    }
+
+    private func interruptCacheOpening() {
+        guard let id = cacheOpeningID else { return }
+        expeditionCaches[id]?.setOpeningProgress(0)
+        cacheOpeningID = nil
+        cacheOpenProgress = 0
+    }
+
+    /// Prying draws every living guard within earshot.  Alerted guards
+    /// rage (red aura) and never calm down again this run.
+    private func alertGuards(near point: CGPoint) {
+        for index in expeditionBears.indices where !expeditionBears[index].alerted {
+            let bear = expeditionBears[index].node
+            guard !bear.isDefeated, bear.position.distance(to: point) < 480 else { continue }
+            expeditionBears[index].alerted = true
+            bear.setRaging(true)
+        }
+    }
+
+    private func secureCache(id: String, cache: ExpeditionCacheNode) {
         let phaseBefore = economy.currentExpeditionRun?.phase
-        var newlySecured: [String] = []
-        for (id, cache) in expeditionCaches where !cache.secured {
-            guard chief.position.distance(to: cache.position) < 58 else { continue }
-            guard let updatedRun = economy.recordExpeditionCache(id: id),
-                  updatedRun.claimedCacheIDs.contains(id) else { continue }
-            activeExpeditionRun = updatedRun
-            newlySecured.append(id)
-        }
-        guard !newlySecured.isEmpty else { return }
+        guard let updatedRun = economy.recordExpeditionCache(id: id),
+              updatedRun.claimedCacheIDs.contains(id) else { return }
+        activeExpeditionRun = updatedRun
         run(SoundManager.shared.action(for: .delivery))
-        for id in newlySecured {
-            if let cache = expeditionCaches[id] {
-                cache.setSecured(true)
-                spawnPoof(at: cache.position, count: 6)
-                cache.run(SKAction.sequence([
-                    SKAction.group([SKAction.scale(to: 1.18, duration: 0.18),
-                                    SKAction.fadeAlpha(to: 0.4, duration: 0.5)]),
-                    SKAction.removeFromParent()
-                ]))
-                expeditionCaches.removeValue(forKey: id)
-            }
-        }
-        let collected = economy.currentExpeditionRun?.claimedCacheIDs.count ?? 0
+        cache.setSecured(true)
+        cache.setOpeningProgress(0)
+        spawnPoof(at: cache.position, count: 6)
+        cache.run(SKAction.sequence([
+            SKAction.group([SKAction.scale(to: 1.18, duration: 0.18),
+                            SKAction.fadeAlpha(to: 0.4, duration: 0.5)]),
+            SKAction.removeFromParent()
+        ]))
+        expeditionCaches.removeValue(forKey: id)
+        let collected = updatedRun.claimedCacheIDs.count
         showToast("CACHE SECURED \(min(collected, 3))/3", duration: 2.2)
         announceRegionSecuredIfNeeded(previousPhase: phaseBefore)
         refreshExpeditionHUD(force: true)
@@ -2730,6 +2828,7 @@ final class GameScene: SKScene {
     private func updateCooking(dt: TimeInterval) {
         guard let station = cookStation else { return }
         station.setCookDuration(economy.cookSeconds)
+        station.setCookedPileCapacity(economy.cookedPileCapacity)
 
         let finished = station.update(dt: dt)
         if finished > 0 {
@@ -2778,7 +2877,18 @@ final class GameScene: SKScene {
             feedFireTimer = 0
         }
 
-        // Grab finished meals.
+        // Grab finished meals — but only once the serve counter exists.
+        // Before it does, meals stage in the oven's visible pile instead of
+        // filling the pack with food that has no sink; the pack stays free
+        // for planks, so meal production can never stall lumber income.
+        guard economy.isBuilt("serve") else {
+            collectTimer = 0
+            if station.cookedCount >= 3, !shownOvenPileToast {
+                shownOvenPileToast = true
+                showToast("Meals are waiting at the oven.\nBuild the serve counter to sell them!", duration: 3.2)
+            }
+            return
+        }
         if nearFire, station.cookedCount > 0,
            chief.canCarryMore(capacity: economy.carryCapacity) {
             collectTimer -= dt
@@ -3475,6 +3585,12 @@ final class GameScene: SKScene {
     /// Adds money and flies bill(s) from a world point up to the HUD chip.
     private func earn(_ amount: Int, from worldPoint: CGPoint, bills: Int = 1) {
         economy.earn(amount)
+        celebrateCash(from: worldPoint, bills: bills)
+    }
+
+    /// Visual-only bill flight to the HUD chip — used when Economy already
+    /// banked the money (e.g. the expedition reward claim).
+    private func celebrateCash(from worldPoint: CGPoint, bills: Int) {
         guard let cam = camera else {
             cashHUD.setMoney(economy.money)
             return

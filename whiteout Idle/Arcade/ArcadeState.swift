@@ -967,10 +967,13 @@ final class Economy {
         frontierLevel(for: .lumberCrew)
     }
     /// Applies only to worker sales. Player hand-ins keep their direct value.
+    /// Every secured expedition region adds a permanent +4% — the campaign
+    /// out in the wild feeds the camp back home.
     var workerIncomeMultiplier: Double {
         let depotBonus = 1 + Double(frontierLevel(for: .lumberDepot)) * 0.10
         let carryBonus = 1 + Double(workerCarryLevel) * 0.05
-        return regionalChapter.workerIncomeMultiplier * depotBonus * carryBonus
+        let expeditionBonus = 1 + Double(securedRegionCount) * 0.04
+        return regionalChapter.workerIncomeMultiplier * depotBonus * carryBonus * expeditionBonus
     }
     var workerPlankValue: Int {
         max(1, Int((Double(plankValue) * workerIncomeMultiplier).rounded()))
@@ -1051,6 +1054,23 @@ final class Economy {
         Tuning.baseBearAttackDamage + max(0, frontierChapter - 1) / 2
     }
 
+    /// Expedition guards are elite wildlife: noticeably tougher and harder
+    /// hitting than camp bears, so securing a region is a real fight and
+    /// not a walk-by errand.
+    var expeditionGuardMaxHealth: Int {
+        max(bearMaxHealth + 2, Int((Double(bearMaxHealth) * 1.5).rounded(.up)))
+    }
+    var expeditionGuardDamage: Int { bearAttackDamage + 1 }
+
+    /// Regions fully secured and claimed.  Later OPEN FRONTIERs require the
+    /// previous run rewarded, so the count is derivable from the unlocked
+    /// chapter — no extra save key needed.
+    var securedRegionCount: Int {
+        guard expeditionState.unlockedChapter > 0 else { return 0 }
+        let pendingCurrent = (expeditionState.run?.phase == .rewarded) ? 0 : 1
+        return max(0, expeditionState.unlockedChapter - pendingCurrent)
+    }
+
     var bearBounty: Int { Tuning.bearBounty + frontierLevel(for: .huntersLodge) * 3 }
     var bearMeatDrop: Int { Tuning.bearMeatDrop + frontierLevel(for: .huntersLodge) / 2 }
     var bearRespawnSeconds: TimeInterval {
@@ -1061,6 +1081,12 @@ final class Economy {
     }
     var cookSeconds: TimeInterval {
         max(1.4, Tuning.cookSeconds * pow(0.90, Double(frontierLevel(for: .fieldKitchen))))
+    }
+    /// The oven's visible plate pile is the game's cooked-food buffer —
+    /// meals wait there (not in the pack) until the player hauls them.
+    /// Field Kitchen investment grows how much can wait.
+    var cookedPileCapacity: Int {
+        min(14, Tuning.cookedPileMax + frontierLevel(for: .fieldKitchen) * 2)
     }
     var carryCapacity: Int {
         var capacity = Tuning.baseCapacity
