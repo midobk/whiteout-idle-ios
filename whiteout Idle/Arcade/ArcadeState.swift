@@ -593,6 +593,17 @@ final class Economy {
     /// for expedition persistence; everything else rides the existing
     /// frontier / schedule keys.
     private let expeditionStateKey = "arcade.expedition.state.v1"
+    /// Hunting Horn: how many times the player has fired the bear rush
+    /// during the *current* frontier chapter. Keyed by chapter so a save
+    /// that has already cleared chapter 4 does not silently start
+    /// chapter 5 with 2 uses banked against the 2-per-trial cap.
+    private let hornUsesKeyTemplate = "arcade.hornUses.chapter%d"
+    /// Hunting Horn: end of the post-rush cooldown (epoch seconds in the
+    /// `Date.timeIntervalSince1970` sense). Shared across chapters — the
+    /// horn is on a single global cooldown so swapping chapters mid-
+    /// cooldown cannot bypass the wait. The legacy key (`…End`) is kept
+    /// forever in case a v2 controller wants the existing schema.
+    private let hornCooldownKey = "arcade.hornCooldownEnd"
 
     private(set) var money: Int
     private(set) var step: Int
@@ -609,6 +620,14 @@ final class Economy {
     private(set) var trialBearHunts: Int
     private(set) var trialMealsServed: Int
     private(set) var trialLumberShipments: Int
+    /// Number of bear rushes the player has fired during the current
+    /// frontier chapter. Reset to 0 when a new frontier chapter begins
+    /// (see `completeCurrentPad`). Persisted under `arcade.hornUses.chapter<number>`.
+    private(set) var hornUsesThisTrial: Int = 0
+    /// Epoch seconds (`Date.timeIntervalSince1970`) at which the post-rush
+    /// cooldown ends. `nil` when the horn is ready. Shared across chapters
+    /// so a chapter swap cannot accidentally grant an extra rush.
+    private(set) var hornCooldownEndTime: TimeInterval?
 
     /// The live expedition blob.  All five new mutation APIs (record /
     /// enter / return / claim) write this synchronously and call `save()`.
@@ -679,6 +698,23 @@ final class Economy {
         // must reset safely without touching money, paid pads, frontier
         // step, schedule boundaries, or the trial counters.
         expeditionState = loadOrMigrateExpeditionState(defaults: defaults)
+
+        // Hunting Horn: load per-chapter use count and global cooldown.
+        // This runs LAST so the canonical `frontierChapter` (which reads
+        // through `frontierBuildStep` and uses every schedule index) is
+        // the same number the player sees in the HUD. Loading before
+        // `completedFrontierLevels` and `expeditionState` are initialized
+        // would trip Swift's strict init order — the `frontierChapter`
+        // computed property transitively reads from those.
+        let initialHornChapter = max(1, frontierChapter)
+        let hornUsesKey = String(format: hornUsesKeyTemplate, initialHornChapter)
+        hornUsesThisTrial = max(0, defaults.integer(forKey: hornUsesKey))
+        let storedCooldownEnd = defaults.double(forKey: hornCooldownKey)
+        if storedCooldownEnd > 0, storedCooldownEnd > Date().timeIntervalSince1970 {
+            hornCooldownEndTime = storedCooldownEnd
+        } else {
+            hornCooldownEndTime = nil
+        }
     }
 
     /// Decode the expedition blob, run the migration rule, or reset to a
@@ -894,6 +930,15 @@ final class Economy {
             trialBearHunts = 0
             trialMealsServed = 0
             trialLumberShipments = 0
+            // Hunting Horn: a new frontier chapter (one whose OPEN FRONTIER
+            // has just been paid off) gets a fresh 2-rush budget. The
+            // previous chapter's saved use count is intentionally left in
+            // UserDefaults so an undo / save-rollback could resurrect it;
+            // the live `hornUsesThisTrial` counter is what the UI consults.
+            hornUsesThisTrial = 0
+            // Cooldown is global so a chapter swap cannot grant an extra
+            // rush mid-cooldown. We do NOT clear it here — let it expire
+            // naturally on the wall clock.
         }
         if openingExpedition {
             createNewExpeditionRunFromCurrentChapter(price: completedStep.price)
@@ -1220,6 +1265,91 @@ final class Economy {
         save()
     }
 
+    // MARK: Hunting Horn API
+    //
+    // The horn is a rewarded-ad-backed bear rush. Three responsibilities
+    // live here (the state machine itself lives in `BearRushController`):
+    //   1. `canUseHorn(now:liveBearCount:hasReadyAd:)` — gate eligibility
+    //      before the player is even allowed to see the horn UI's tappable
+    //      state. Subagent C (horn UI) consults this once per frame.
+    //   2. `recordHornUse(now:)` — called from GameViewController after
+    //      the rewarded ad has fired its `onReward` callback. Bumps the
+    //      per-trial counter and arms the cooldown.
+    //   3. `resetHornUsesForNewTrial()` — called by `completeCurrentPad`
+    //      when the frontier schedule crosses a chapter boundary (an
+    //      OPEN FRONTIER pad pays off). Restores the 2-rush budget.
+
+    /// Reset the per-trial horn-use budget. Called by `completeCurrentPad`
+    /// when an OPEN FRONTIER pad completes and a new frontier chapter
+    /// begins. Exposed publicly so a future "skip to next chapter" debug
+    /// action can reuse the same reset path.
+    func resetHornUsesForNewTrial() {
+        hornUsesThisTrial = 0
+        save()
+    }
+
+    /// True when the player is allowed to press the horn right now.
+    /// All seven preconditions must hold:
+    ///
+    /// 1. A frontier trial is in flight (the OPEN FRONTIER finale is the
+    ///    only pad the rush makes sense for — earlier pads have no
+    ///    `trialBearHunts` budget to attack).
+    /// 2. The bear-hunt target has not yet been hit. A late trial with 18
+    ///    kills already does not need more bears.
+    /// 3. The per-trial rush budget (`maxRushesPerTrial`) is not yet
+    ///    exhausted.
+    /// 4. The post-rush cooldown is not armed. The horn UI shows the
+    ///    remaining "Horn ready in M:SS" timer from `hornCooldownEndTime`.
+    /// 5. The hunting ground has fewer than 2 live bears. The empirical
+    ///    lull right after a kill is the moment the player wants the
+    ///    rush — mid-fight would just clutter the arena.
+    /// 6. A rewarded ad is currently loaded. The ad provider is the
+    ///    source of truth here so the horn button cannot enter a "tap,
+    ///    fail, frustrated" loop.
+    /// 7. The chief is at camp, not on an expedition. Firing the rush
+    ///    while the chief is out on a run is meaningless (the bears
+    ///    spawn at the camp fence, the chief is not there to fight
+    ///    them).
+    func canUseHorn(now: TimeInterval, liveBearCount: Int, hasReadyAd: Bool) -> Bool {
+        guard frontierTrialActive else { return false }
+        let progress = frontierTrialProgress
+        guard progress.bears < progress.bearTarget else { return false }
+        guard hornUsesThisTrial < BearRushTuning.maxRushesPerTrial else { return false }
+        if let cooldownEnd = hornCooldownEndTime, now < cooldownEnd {
+            return false
+        }
+        guard liveBearCount < 2 else { return false }
+        guard hasReadyAd else { return false }
+        guard expeditionState.location == .camp else { return false }
+        return true
+    }
+
+    /// Record a successful horn use. Bumps the per-trial counter, arms
+    /// the post-rush cooldown (`BearRushTuning.cooldownSeconds`), and
+    /// persists. Returns `true` on success, `false` if any precondition
+    /// has flipped between `canUseHorn` returning `true` and this call
+    /// landing (in which case nothing is mutated).
+    ///
+    /// The caller (GameViewController, after the rewarded ad fires
+    /// `onReward`) is responsible for actually presenting the ad — this
+    /// method only commits the counter and the cooldown. We re-check
+    /// the gate with the assumption that the ad is now `hasReadyAd:
+    /// true` and that the live-bear count is `0` (the lowest, most
+    /// permissive value — the precondition is `< 2`). The caller is
+    /// expected to have just called `canUseHorn` and only fires the ad
+    /// when that returned `true`, so a return of `false` here is
+    /// strictly a defensive "the world changed during the ad" path.
+    @discardableResult
+    func recordHornUse(now: TimeInterval) -> Bool {
+        guard canUseHorn(now: now, liveBearCount: 0, hasReadyAd: true) else {
+            return false
+        }
+        hornUsesThisTrial += 1
+        hornCooldownEndTime = now + BearRushTuning.cooldownSeconds
+        save()
+        return true
+    }
+
     // MARK: Expedition API
 
     /// The chapter whose expedition is currently active.  `nil` until the
@@ -1445,6 +1575,19 @@ final class Economy {
         defaults.set(trialBearHunts, forKey: trialBearsKey)
         defaults.set(trialMealsServed, forKey: trialMealsKey)
         defaults.set(trialLumberShipments, forKey: trialLumberKey)
+        // Hunting Horn: per-chapter use count (keyed by the canonical
+        // chapter the player is currently inside) and the global cooldown
+        // timestamp. Writing under the live chapter key lets the next
+        // `completeCurrentPad` reset land under the NEW chapter without
+        // touching the previous chapter's history.
+        let hornChapter = max(1, frontierChapter)
+        let hornUsesKey = String(format: hornUsesKeyTemplate, hornChapter)
+        defaults.set(hornUsesThisTrial, forKey: hornUsesKey)
+        if let cooldownEnd = hornCooldownEndTime {
+            defaults.set(cooldownEnd, forKey: hornCooldownKey)
+        } else {
+            defaults.removeObject(forKey: hornCooldownKey)
+        }
         // One synchronous write for the expedition blob.  Section 5.3: this
         // is the only key allowed for expedition state, and every mutation
         // must be durable on return.

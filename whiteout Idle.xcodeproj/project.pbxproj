@@ -30,15 +30,11 @@
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		52B3474E300BFE3100E19E0E /* whiteout Idle */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-			);
 			path = "whiteout Idle";
 			sourceTree = "<group>";
 		};
 		C5CC2A1C0BE2CEE8153B74D1 /* whiteout IdleTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-			);
 			path = "whiteout IdleTests";
 			sourceTree = "<group>";
 		};
@@ -72,6 +68,14 @@
 			name = iOS;
 			sourceTree = "<group>";
 		};
+		52789B60300EBF8E000498A6 /* Recovered References */ = {
+			isa = PBXGroup;
+			children = (
+				C5CC2A1C0BE2CEE8153B74D1 /* whiteout IdleTests */,
+			);
+			name = "Recovered References";
+			sourceTree = "<group>";
+		};
 		52B34743300BFE3000E19E0E = {
 			isa = PBXGroup;
 			children = (
@@ -79,6 +83,7 @@
 				52B3474D300BFE3100E19E0E /* Products */,
 				C80B60A772DA73BE3B8A9F1C /* Frameworks */,
 				A7DEB7E34AE26F66BFD92B2F /* whiteout IdleTests */,
+				52789B60300EBF8E000498A6 /* Recovered References */,
 			);
 			sourceTree = "<group>";
 		};
@@ -95,7 +100,6 @@
 			isa = PBXGroup;
 			children = (
 			);
-			name = "whiteout IdleTests";
 			path = "whiteout IdleTests";
 			sourceTree = "<group>";
 		};

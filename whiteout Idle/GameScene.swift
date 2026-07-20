@@ -154,6 +154,19 @@ final class GameScene: SKScene {
     }
     private var pickups: [GroundPickup] = []
 
+    // MARK: - Hunting Horn (bear rush)
+    //
+    // The horn is a rewarded-ad-backed bear rush. Subagent B owns the
+    // state machine (`BearRushController`) and the spawn discipline
+    // (`spawnRushWave` below); subagent C owns the horn button + horn
+    // blast overlay; subagent D owns the lifecycle hooks
+    // (cancel-on-background, cancel-on-expedition-enter,
+    // cancel-on-chief-defeated, cancel-on-trial-completed); subagent E
+    // owns the analytics events. This scene just wires the controller
+    // into the update loop and exposes the spawn helper.
+
+    private let bearRushController = BearRushController()
+
     // MARK: - Timers / bookkeeping
 
     private let economy = Economy.shared
@@ -289,6 +302,12 @@ final class GameScene: SKScene {
         // (a force-quit on the expedition map returns the chief to the
         // expedition world, not to camp).
         restoreExpeditionIfNeeded()
+
+        // Hunting Horn: wire the controller's callbacks. The spawn
+        // helper is the only side-effect from the rush; the completion
+        // and cancellation callbacks just log for now (subagents C / D
+        // will hook the lifecycle and the toast UI).
+        wireBearRushControllerCallbacks()
     }
 
     // MARK: - Ground / camp construction
@@ -1653,6 +1672,14 @@ final class GameScene: SKScene {
         lastTime = currentTime
         guard dt > 0 else { return }
 
+        // Hunting Horn: advance the rush state machine every frame. The
+        // controller is idempotent and side-effect-free when the state
+        // hasn't reached a transition boundary, so calling it on every
+        // frame (including expedition frames) is safe. We only act on
+        // its `onWaveStarted` callback in camp — the rush is a
+        // camp-only feature.
+        bearRushController.update(currentTime: currentTime)
+
         switch worldMode {
         case .camp:
             updateCamp(dt: dt)
@@ -2723,6 +2750,119 @@ final class GameScene: SKScene {
         actorLayer.addChild(bear)
         let target = CGPoint(x: side * .random(in: 90...240), y: bearFenceLineY)
         bears.append(BearAgent(node: bear, target: target))
+    }
+
+    // MARK: - Hunting Horn (bear rush)
+
+    /// Wire the controller's callbacks. Called from `didMove(to:)` so the
+    /// controller is fully bound by the time the first frame runs. The
+    /// `[weak self]` captures on the closures prevent a retain cycle:
+    /// the controller is owned by `self`, so a strong capture would pin
+    /// the scene alive forever. The completion / cancellation handlers
+    /// just log for now — subagent C will hook the toast UI for
+    /// "rush complete" and subagent D will hook the lifecycle cancels.
+    private func wireBearRushControllerCallbacks() {
+        bearRushController.onWaveStarted = { [weak self] waveIndex in
+            // The controller guarantees one fire per (waveIndex, rushID).
+            // Spawn the wave's bears now.
+            self?.spawnRushWave(count: BearRushTuning.bearsPerWave)
+            #if DEBUG
+            print("🐻‍❄️ bear rush wave \(waveIndex) fired (\(BearRushTuning.bearsPerWave) bears)")
+            #endif
+        }
+        bearRushController.onRushCompleted = { [weak self] in
+            #if DEBUG
+            print("🐻‍❄️ bear rush completed — cooldown begins")
+            #endif
+            _ = self // subagent C will hook the UI toast here
+        }
+        bearRushController.onRushCancelled = { [weak self] reason in
+            #if DEBUG
+            print("🐻‍❄️ bear rush cancelled: \(reason.rawValue)")
+            #endif
+            _ = self // subagent D will hook the lifecycle cancel handling here
+        }
+    }
+
+    /// Spawn a wave of bears as part of a Hunting Horn rush. The bear
+    /// count is capped at the smaller of `economy.maxBears` and
+    /// `BearRushTuning.safeLiveEnemyLimit` — the rush must NEVER overflow
+    /// the hunting ground. If the cap is already reached, the wave is
+    /// skipped silently (the controller still considers the wave
+    /// "fired", so its bookkeeping stays consistent).
+    ///
+    /// Spawn distribution matches the empirical lull pattern midobk
+    /// observed on the iPhone 14: three directions (left, right, lower)
+    /// with a small per-spawn jitter so the wave does not pixel-stack
+    /// on the same screen point. Each spawned bear is checked against
+    /// the chief's current position and re-rolled if it would land
+    /// closer than 200pt — a rush is no fun if it spawns on top of
+    /// the player.
+    func spawnRushWave(count: Int) {
+        guard count > 0 else { return }
+        // The hard cap. Whichever is smaller wins — the rush can never
+        // exceed either source of truth.
+        let liveCap = min(economy.maxBears, BearRushTuning.safeLiveEnemyLimit)
+        let availableSlots = max(0, liveCap - bears.count)
+        let spawnCount = min(count, availableSlots)
+        guard spawnCount > 0 else { return }
+
+        // Three spawn directions matching the natural spread of bears
+        // mid-fight. The "lower" direction is closer to the camp
+        // fence; the two "side" directions are deeper in the hunting
+        // ground.
+        struct SpawnSite {
+            let center: CGPoint
+            let jitterX: ClosedRange<CGFloat>
+            let jitterY: ClosedRange<CGFloat>
+        }
+        let sites: [SpawnSite] = [
+            SpawnSite(center: CGPoint(x: -300, y: -600),
+                      jitterX: -60...60, jitterY: -40...40),
+            SpawnSite(center: CGPoint(x:  300, y: -600),
+                      jitterX: -60...60, jitterY: -40...40),
+            SpawnSite(center: CGPoint(x:    0, y: -700),
+                      jitterX: -120...120, jitterY: -40...20),
+        ]
+        // Round-robin through the sites so a wave of 2 picks two
+        // distinct directions. (A wave of 3 covers all three; a wave
+        // of 4+ loops.)
+        for offset in 0..<spawnCount {
+            let site = sites[offset % sites.count]
+            var position = CGPoint(
+                x: site.center.x + .random(in: site.jitterX),
+                y: site.center.y + .random(in: site.jitterY)
+            )
+            // Keep the rush bears off the chief. A second chance
+            // (different site) before we settle on "best effort" — the
+            // 200pt rule is a UX nicety, not a safety invariant.
+            if chief.position.distance(to: position) < 200 {
+                let alt = sites[(offset + 1) % sites.count]
+                let altPos = CGPoint(
+                    x: alt.center.x + .random(in: alt.jitterX),
+                    y: alt.center.y + .random(in: alt.jitterY)
+                )
+                if chief.position.distance(to: altPos) >= 200 {
+                    position = altPos
+                }
+            }
+            let bear = BearNode(maxHitPoints: economy.bearMaxHealth)
+            bear.setScale(min(1.02, 0.84 + CGFloat(economy.frontierChapter - 1) * 0.035))
+            bear.position = position
+            bear.zPosition = zFor(y: bear.position.y)
+            bear.alpha = 0
+            bear.run(SKAction.fadeIn(withDuration: 0.4))
+            actorLayer.addChild(bear)
+            // Rush bears target the chief's side of the fence so the
+            // existing `updateBears` machinery immediately recognizes
+            // them as in-fight (it reads `bearFenceLineY` and chief
+            // hunting state — no parallel logic).
+            let target = CGPoint(
+                x: .random(in: -120...120),
+                y: bearFenceLineY
+            )
+            bears.append(BearAgent(node: bear, target: target))
+        }
     }
 
     // MARK: Selling
