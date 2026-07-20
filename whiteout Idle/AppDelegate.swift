@@ -5,6 +5,7 @@
 //  Created by Mehdi Bakkali Maassom on 2026-07-18.
 //
 
+import GoogleMobileAds
 import UIKit
 
 @main
@@ -14,7 +15,27 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        // Bootstrap Google Mobile Ads. This must run on the main thread and
+        // BEFORE any `RewardedAd.load(...)` call. The completion handler
+        // is for diagnostic logging only; it does NOT block ad loading —
+        // the SDK will start serving requests as soon as initialization is
+        // done in the background.
+        MobileAds.shared.start { initializationStatus in
+            // We log adapter count at boot; this is the only signal we get
+            // for "did init succeed?" without having to attempt a load.
+            let adapterCount = initializationStatus.adapterStatusesByClassName.count
+            #if DEBUG
+            print("🪙 AdMob initialization complete: \(adapterCount) adapter(s) ready")
+            #endif
+        }
+
+        // Wire up the shared rewarded-ad service. We construct it after
+        // `start()` (so the SDK is at least kicking off) and immediately
+        // call `preload()` so the first Hunting Horn tap is instant.
+        let adService = AdMobRewardedAdService()
+        RewardedAdProvidingBox.shared = adService
+        adService.preload()
+
         return true
     }
 
@@ -37,4 +58,3 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
 
 }
-

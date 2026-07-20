@@ -6,14 +6,40 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		2A43C2E59C66D0D37738019E /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 40983EC4660B92CCAB36017B /* Foundation.framework */; };
+		844573EEF850D8E00EBFE8B6 /* GoogleMobileAds in Frameworks */ = {isa = PBXBuildFile; productRef = 727523205BD23AFFC8DAFCFD /* GoogleMobileAds */; settings = {ATTRIBUTES = (Weak, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		30D0531990E8CE206580725C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 52B34744300BFE3000E19E0E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 52B3474B300BFE3100E19E0E;
+			remoteInfo = "whiteout Idle";
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
+		40983EC4660B92CCAB36017B /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		52B3474C300BFE3100E19E0E /* whiteout Idle.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "whiteout Idle.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		FE1F1B0516ABCD13EE00AA0D /* whiteout IdleTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "whiteout IdleTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		52B3474E300BFE3100E19E0E /* whiteout Idle */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
 			path = "whiteout Idle";
+			sourceTree = "<group>";
+		};
+		C5CC2A1C0BE2CEE8153B74D1 /* whiteout IdleTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = "whiteout IdleTests";
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -23,17 +49,36 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				844573EEF850D8E00EBFE8B6 /* GoogleMobileAds in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0FC62508AAEBFD89ED6C4C2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2A43C2E59C66D0D37738019E /* Foundation.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		386254A248392D8CE8879AC9 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				40983EC4660B92CCAB36017B /* Foundation.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
 		52B34743300BFE3000E19E0E = {
 			isa = PBXGroup;
 			children = (
 				52B3474E300BFE3100E19E0E /* whiteout Idle */,
 				52B3474D300BFE3100E19E0E /* Products */,
+				C80B60A772DA73BE3B8A9F1C /* Frameworks */,
+				A7DEB7E34AE26F66BFD92B2F /* whiteout IdleTests */,
 			);
 			sourceTree = "<group>";
 		};
@@ -41,13 +86,51 @@
 			isa = PBXGroup;
 			children = (
 				52B3474C300BFE3100E19E0E /* whiteout Idle.app */,
+				FE1F1B0516ABCD13EE00AA0D /* whiteout IdleTests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		A7DEB7E34AE26F66BFD92B2F /* whiteout IdleTests */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = "whiteout IdleTests";
+			path = "whiteout IdleTests";
+			sourceTree = "<group>";
+		};
+		C80B60A772DA73BE3B8A9F1C /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				386254A248392D8CE8879AC9 /* iOS */,
+			);
+			name = Frameworks;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		076EA6BCF3D3CBE00BF34187 /* whiteout IdleTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EBC226762EC4CE8A0BD2B103 /* Build configuration list for PBXNativeTarget "whiteout IdleTests" */;
+			buildPhases = (
+				A397DB5104FE7268E56B502C /* Sources */,
+				C0FC62508AAEBFD89ED6C4C2 /* Frameworks */,
+				4911438C3D48F5DCEAE0206E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				55B8593771B3F607ECFB5D48 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				C5CC2A1C0BE2CEE8153B74D1 /* whiteout IdleTests */,
+			);
+			name = "whiteout IdleTests";
+			productName = "whiteout IdleTests";
+			productReference = FE1F1B0516ABCD13EE00AA0D /* whiteout IdleTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		52B3474B300BFE3100E19E0E /* whiteout Idle */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 52B34763300BFE3400E19E0E /* Build configuration list for PBXNativeTarget "whiteout Idle" */;
@@ -65,6 +148,7 @@
 			);
 			name = "whiteout Idle";
 			packageProductDependencies = (
+				727523205BD23AFFC8DAFCFD /* GoogleMobileAds */,
 			);
 			productName = "whiteout Idle";
 			productReference = 52B3474C300BFE3100E19E0E /* whiteout Idle.app */;
@@ -94,17 +178,28 @@
 			);
 			mainGroup = 52B34743300BFE3000E19E0E;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				8F697C6B2048C4324DE5F4C7 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 52B3474D300BFE3100E19E0E /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				52B3474B300BFE3100E19E0E /* whiteout Idle */,
+				076EA6BCF3D3CBE00BF34187 /* whiteout IdleTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		4911438C3D48F5DCEAE0206E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		52B3474A300BFE3100E19E0E /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -122,9 +217,49 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A397DB5104FE7268E56B502C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		55B8593771B3F607ECFB5D48 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 52B3474B300BFE3100E19E0E /* whiteout Idle */;
+			targetProxy = 30D0531990E8CE206580725C /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		04129D655D05EACE9233BCA8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = NO;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 247TMHD974;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@loader_path/Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "camera.whiteout-Idle.tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/whiteout Idle.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/whiteout Idle";
+				WRAPPER_EXTENSION = xctest;
+			};
+			name = Debug;
+		};
 		52B34761300BFE3400E19E0E /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -254,7 +389,11 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 247TMHD974;
-				GENERATE_INFOPLIST_FILE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_GADApplicationIdentifier = "ca-app-pub-3940256099942544~1458002511";
+				INFOPLIST_KEY_GADRewardedAdUnitID = "ca-app-pub-3940256099942544/1712485313";
+				INFOPLIST_KEY_NSUserTrackingUsageDescription = "This app uses ad attribution to keep the game free. We do not collect personal data.";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UIMainStoryboardFile = Main;
@@ -286,7 +425,11 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 247TMHD974;
-				GENERATE_INFOPLIST_FILE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_GADApplicationIdentifier = "ca-app-pub-3940256099942544~1458002511";
+				INFOPLIST_KEY_GADRewardedAdUnitID = "ca-app-pub-3940256099942544/1712485313";
+				INFOPLIST_KEY_NSUserTrackingUsageDescription = "This app uses ad attribution to keep the game free. We do not collect personal data.";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UIMainStoryboardFile = Main;
@@ -307,6 +450,32 @@
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		85F2C609F8F2AF3C32E2F76D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = NO;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 247TMHD974;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@loader_path/Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "camera.whiteout-Idle.tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/whiteout Idle.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/whiteout Idle";
+				VALIDATE_PRODUCT = YES;
+				WRAPPER_EXTENSION = xctest;
 			};
 			name = Release;
 		};
@@ -331,7 +500,35 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		EBC226762EC4CE8A0BD2B103 /* Build configuration list for PBXNativeTarget "whiteout IdleTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				85F2C609F8F2AF3C32E2F76D /* Release */,
+				04129D655D05EACE9233BCA8 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		8F697C6B2048C4324DE5F4C7 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googleads/swift-package-manager-google-mobile-ads.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 12.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		727523205BD23AFFC8DAFCFD /* GoogleMobileAds */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8F697C6B2048C4324DE5F4C7 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */;
+			productName = GoogleMobileAds;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 52B34744300BFE3000E19E0E /* Project object */;
 }
