@@ -167,6 +167,51 @@ final class GameScene: SKScene {
 
     private let bearRushController = BearRushController()
 
+    // Subagent C: the top-right horn CTA + the 1-second blast overlay.
+    // Both live in `camOverlay` (HUD space) so they follow the camera
+    // and ignore the scene's `isPaused` flag — the blast pauses the
+    // scene BELOW, not the overlay itself.
+    private let hornNode = HuntingHornNode()
+    private let hornBlast = HornBlastOverlay()
+
+    /// The view controller that presented this scene. The horn CTA's
+    /// tap path needs a `UIViewController` to present the AdMob
+    /// rewarded ad from; the view controller sets this on
+    /// `viewDidLoad` so the scene can call back into it via the
+    /// `rewardedAdPresenter` closure. Weak so a scene deallocated by
+    /// the view controller doesn't pin the controller in memory.
+    weak var viewController: GameViewController?
+
+    /// Tracks the controller's rush state at the end of the last
+    /// update tick. The scene uses this to fire the
+    /// `bear_rush_started` analytics and play the blast overlay on
+    /// the inactive → warning edge (rather than a fragile hook into
+    /// the controller's internal lifecycle). A `weak` observer that
+    /// listens to `bearRushRewardEarned` could also work, but the
+    /// edge-detect approach is robust against D's notification
+    /// observer not being installed yet (D is shipping in parallel).
+    private var previousRushState: BearRushState = .inactive
+
+    // MARK: - Subagent E — analytics bookkeeping
+    //
+    // Per-rush state used to populate the `bear_rush_completed`
+    // event. Reset to nil / zero on the .inactive → .warning edge
+    // (the rush start) and read in the `onRushCompleted` callback
+    // (the rush end). The three values are:
+    //   - startTime: the scene clock at the .inactive → .warning
+    //     edge, used to compute rushDurationSeconds.
+    //   - wavesFired: incremented from the `onWaveStarted`
+    //     callback. Always equals BearRushTuning.waveCount on a
+    //     full-completion rush, but recorded as a property so a
+    //     future tuning change shows up in the analytics trail.
+    //   - bearsPlaced: incremented from `spawnRushWave` after the
+    //     live-cap clamp. May be less than `wavesFired *
+    //     bearsPerWave` if the hunting ground was already saturated
+    //     when a wave fired (a future economy / tuning signal).
+    private var rushAnalyticsStartTime: TimeInterval?
+    private var rushAnalyticsWavesFired: Int = 0
+    private var rushAnalyticsBearsPlaced: Int = 0
+
     // MARK: - Timers / bookkeeping
 
     private let economy = Economy.shared
@@ -252,6 +297,87 @@ final class GameScene: SKScene {
         buildObjectiveArrow()
         buildDistanceHaze()
 
+        // Hunting Horn CTA + blast overlay. Both live in camOverlay so
+        // they follow the camera through the world. The horn is
+        // hidden by default (alpha 0) — its first `refresh` call from
+        // the update loop will surface it if the player is on a
+        // frontier trial with a bear objective.
+        let safeRightForHorn = view.safeAreaInsets.right
+        hornNode.layout(in: size, safeTop: safeTop, safeRight: safeRightForHorn)
+        hornNode.gameScene = self
+        hornNode.onTapped = { [weak self] in
+            self?.requestRushPresentation()
+        }
+        camOverlay.addChild(hornNode)
+        hornBlast.isHidden = true
+        camOverlay.addChild(hornBlast)
+
+        // Ad-bridge closure. The view controller sets `self` (the
+        // scene) on its `viewController` property in `viewDidLoad`;
+        // we read that back here so the closure captures both sides
+        // weakly. If the view controller went away for any reason
+        // (rotation, scene teardown), the closure is a no-op.
+        viewController?.rewardedAdPresenter = { [weak self] reward, failure in
+            guard let self, let viewController = self.viewController else { return }
+            // Subagent E: fire `rewarded_ad_started` immediately
+            // before the present call so the analytics trail has a
+            // "user pressed the horn → ad started" entry independent
+            // of the eventual outcome. Synchronous-failure callbacks
+            // (notReady / alreadyPresenting) are caught in the
+            // `onFailure` path below — this event captures the
+            // moment the present was *dispatched*, not the moment
+            // the ad UI appears.
+            Analytics.shared.track(
+                .rewardedAdStarted,
+                properties: [
+                    .chapter: String(self.economy.frontierChapter)
+                ]
+            )
+            RewardedAdProvidingBox.shared.presentRewardedAd(
+                from: viewController,
+                onReward: {
+                    Analytics.shared.track(
+                        .rewardedAdCompleted,
+                        properties: [
+                            .chapter: String(self.economy.frontierChapter)
+                        ]
+                    )
+                    // D's notification-based reward handler picks the
+                    // rush up from here. Posting is the contract
+                    // documented in `BearRushLifecycleNotifications`.
+                    NotificationCenter.default.post(
+                        name: .bearRushRewardEarned,
+                        object: nil
+                    )
+                    reward()
+                },
+                onDismiss: {
+                    // Per spec: "nothing — the ad lifecycle is over".
+                },
+                onFailure: { error in
+                    let category: String
+                    if let rewarded = error as? RewardedAdError {
+                        switch rewarded {
+                        case .notReady: category = "not_ready"
+                        case .alreadyPresenting: category = "already_presenting"
+                        case .noRootViewController: category = "no_root_vc"
+                        case .presentationFailed: category = "presentation_failed"
+                        }
+                    } else {
+                        category = "unknown"
+                    }
+                    Analytics.shared.track(
+                        .rewardedAdFailed,
+                        properties: [
+                            .chapter: String(self.economy.frontierChapter),
+                            .failureCategory: category
+                        ]
+                    )
+                    failure(error)
+                }
+            )
+        }
+
         buildGround()
         buildRegionScenery()
         buildCampFloor(animated: false)
@@ -308,6 +434,156 @@ final class GameScene: SKScene {
         // and cancellation callbacks just log for now (subagents C / D
         // will hook the lifecycle and the toast UI).
         wireBearRushControllerCallbacks()
+        wireBearRushLifecycleHooks()
+    }
+
+    override func willMove(from view: SKView) {
+        // Tear down lifecycle observers so a deallocated scene never
+        // responds to a stray `.bearRushAppBackgrounded` or
+        // `.bearRushRewardEarned` notification. The controller itself
+        // is owned by `self` and is deallocated with us, but a stale
+        // observer on `NotificationCenter.default` would still fire
+        // the closure (capturing the now-dead `self` weakly) — for
+        // cleanliness we explicitly remove them.
+        for observer in bearRushNotificationObservers {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        bearRushNotificationObservers.removeAll()
+        super.willMove(from: view)
+    }
+
+    // MARK: - Subagent D — bear rush lifecycle hooks
+    //
+    // Subagent D (issue #2) owns everything in this MARK block. It
+    // owns the cross-scene plumbing for the four "organic" cancel
+    // reasons listed in `BearRushCancelReason`:
+    //
+    //   • .appBackgrounded — posted by AppDelegate when the app
+    //     resigns or backgrounds. We observe the notification and
+    //     cancel the rush if one is in flight.
+    //   • .expeditionEntered — fires inside `beginEnterExpedition`
+    //     and `restoreExpeditionIfNeeded`. The rush lives in the
+    //     camp world; an expedition entry wipes it.
+    //   • .chiefDefeated — fires inside the two `if downed` branches
+    //     in the camp / expedition combat paths.
+    //   • .trialCompleted — checked every frame in `update(_:currentTime:)`
+    //     against `economy.frontierTrialProgress`. When the
+    //     bear-hunt target is hit mid-rush, the rush is cancelled
+    //     (NOT completed) and already-spawned bears remain on screen.
+    //
+    // Coordination with subagent C: C owns the horn CTA, the blast
+    // overlay, and the GameViewController → reward-ad bridge. None
+    // of those touch this region. C is expected to post
+    // `.bearRushRewardEarned` from the view controller's `onReward`
+    // callback; we listen here and apply the double-callback guard.
+
+    /// Notification observers registered in `didMove(to:)`. Stored so
+    /// `willMove(from:)` can tear them down — leaving observers on
+    /// a deallocated scene is a leak, not a crash, but a clean teardown
+    /// is cheap and correct.
+    private var bearRushNotificationObservers: [NSObjectProtocol] = []
+
+    /// Wire the cross-scene notification observers. Called once from
+    /// `didMove(to:)`, after `wireBearRushControllerCallbacks()`.
+    private func wireBearRushLifecycleHooks() {
+        // Safety: if the scene is reattached (rare in this app, but
+        // possible in a future multi-window build), strip any stale
+        // observers before re-registering.
+        for observer in bearRushNotificationObservers {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        bearRushNotificationObservers.removeAll()
+
+        let backgroundedObserver = NotificationCenter.default.addObserver(
+            forName: .bearRushAppBackgrounded,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            // AppDelegate already guaranteed main thread, but `queue:
+            // .main` is belt-and-suspenders.
+            self?.cancelRushForLifecycle(reason: .appBackgrounded)
+        }
+        bearRushNotificationObservers.append(backgroundedObserver)
+
+        let rewardObserver = NotificationCenter.default.addObserver(
+            forName: .bearRushRewardEarned,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            // The double-callback guard lives inside
+            // `BearRushRewardHandler.applyReward`. If the controller
+            // is not in `.inactive` (a stray callback), the handler
+            // returns false and nothing happens. If the controller
+            // IS inactive and the economy accepts the horn use, the
+            // rush starts on the next frame.
+            self?.handleRewardEarned()
+        }
+        bearRushNotificationObservers.append(rewardObserver)
+    }
+
+    /// Cancel the in-flight rush for a lifecycle reason. Centralised so
+    /// every cancel site (backgrounding, expedition entry, chief
+    /// defeat, trial completion) routes through the same code path
+    /// and the same toast UX. A no-op if the controller is already
+    /// `.inactive` or `.cooldown` (the controller's `cancelRush`
+    /// handles that internally).
+    private func cancelRushForLifecycle(reason: BearRushCancelReason) {
+        // Cheap pre-check so we don't fire the controller's
+        // `onRushCancelled` callback when no rush is in flight
+        // (the controller is itself idempotent, but skipping here
+        // keeps the toast UX consistent — a cancel toast should
+        // never appear when nothing happened).
+        switch bearRushController.state {
+        case .inactive, .cooldown:
+            return
+        case .warning, .active:
+            break
+        }
+        bearRushController.cancelRush(reason: reason)
+        // The toast is shown from the controller's `onRushCancelled`
+        // callback (see `wireBearRushControllerCallbacks`); we don't
+        // show one here to avoid a double-toast.
+    }
+
+    /// Apply a rewarded-ad result. Routes through
+    /// `BearRushRewardHandler.applyReward` so the double-callback
+    /// guard is unit-testable. Called from the
+    /// `.bearRushRewardEarned` notification observer.
+    private func handleRewardEarned() {
+        let now = lastTime > 0 ? lastTime : CACurrentMediaTime()
+        _ = BearRushRewardHandler.applyReward(
+            controller: bearRushController,
+            now: now,
+            recordHornUse: { [economy] now in
+                economy.recordHornUse(now: now)
+            }
+        )
+    }
+
+    /// Surface a "rush cancelled" toast for the user-initiated cancel
+    /// reasons. Backgrounding does NOT get a toast (the user is leaving
+    /// anyway). Trial completion has its own richer toast (the trial
+    /// just finished, the player wants the celebration). All other
+    /// reasons get a short "RUSH CANCELLED" toast.
+    private func showRushCancelledToast(reason: BearRushCancelReason) {
+        switch reason {
+        case .appBackgrounded:
+            // No toast — the user backgrounded the app. Showing one
+            // would be invisible and a waste of the toast budget.
+            return
+        case .trialCompleted:
+            // The trial-completion toast is fired by the scene's
+            // `update` loop, not here — it's a different copy ("TRIAL
+            // COMPLETE — bear objective done mid-rush.") with its own
+            // 2.5s duration.
+            return
+        case .expeditionEntered:
+            showToast("RUSH CANCELLED\nExpedition started — camp bears stand down.", duration: 2.5)
+        case .chiefDefeated:
+            showToast("RUSH CANCELLED\nWarm up at the kitchen and try again.", duration: 2.5)
+        case .manuallyCancelled, .hornUnavailable:
+            showToast("RUSH CANCELLED", duration: 1.8)
+        }
     }
 
     // MARK: - Ground / camp construction
@@ -1644,6 +1920,17 @@ final class GameScene: SKScene {
     // MARK: - Touch → joystick
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        // Subagent C: the horn CTA takes precedence over the joystick.
+        // If the touch is over the horn, it consumes the tap (the
+        // horn fires its own onTapped callback) and we skip the
+        // joystick entirely. A tap on a hidden / non-tappable horn
+        // still falls through to the joystick so the player can
+        // always walk the chief from a top-right tap when the CTA
+        // isn't actionable.
+        if let touch = touches.first, let cam = camera,
+           hornNode.handleTouch(at: touch.location(in: cam)) {
+            return
+        }
         guard joystickTouch == nil, let touch = touches.first, let cam = camera else { return }
         joystickTouch = touch
         joystick.begin(at: touch.location(in: cam))
@@ -1678,7 +1965,121 @@ final class GameScene: SKScene {
         // frame (including expedition frames) is safe. We only act on
         // its `onWaveStarted` callback in camp — the rush is a
         // camp-only feature.
+        let priorRushState = bearRushController.state
         bearRushController.update(currentTime: currentTime)
+        let postRushState = bearRushController.state
+
+        // Subagent C: the `bear_rush_started` analytics + the 1s horn
+        // blast overlay fire on the .inactive → .warning edge. The
+        // controller transitions synchronously inside `startRush`,
+        // so the same frame the reward callback lands is the frame
+        // this edge fires. D's notification-based reward handler
+        // owns the startRush call, so we don't fire the analytics
+        // or play the blast if D's double-callback guard rejected
+        // the reward (which would leave the controller in
+        // .inactive, not .warning).
+        if priorRushState == .inactive, case .warning = postRushState {
+            Analytics.shared.track(
+                .bearRushStarted,
+                properties: [
+                    .chapter: String(economy.frontierChapter),
+                    .usesThisTrial: String(economy.hornUsesThisTrial)
+                ]
+            )
+            hornBlast.play(on: self) { [weak self] in
+                // After the blast fades, the controller has already
+                // been in .warning for ~0.85s; the warning beat
+                // is 2s, so the first wave will fire ~1.15s from
+                // here. The `onWaveStarted` callback in
+                // `wireBearRushControllerCallbacks` shows the
+                // "BEAR RUSH • WAVE 1/3" toast at that point.
+                _ = self
+            }
+            // Subagent E: arm the per-rush analytics accumulators on
+            // the .inactive → .warning edge. The values are read in
+            // the `onRushCompleted` callback to populate the
+            // `bear_rush_completed` event. Reset (rather than add)
+            // because the controller guarantees the edge fires
+            // exactly once per rush.
+            rushAnalyticsStartTime = currentTime
+            rushAnalyticsWavesFired = 0
+            rushAnalyticsBearsPlaced = 0
+        }
+        // Subagent E: if the rush was cancelled (back to .inactive
+        // without firing `onRushCompleted`), drop the per-rush
+        // accumulators so the next rush starts from a clean slate.
+        // Catches the cancel reasons that route through
+        // `bearRushController.onRushCancelled` (appBackgrounded,
+        // expeditionEntered, chiefDefeated, trialCompleted).
+        if priorRushState != .inactive, postRushState == .inactive {
+            rushAnalyticsStartTime = nil
+            rushAnalyticsWavesFired = 0
+            rushAnalyticsBearsPlaced = 0
+        }
+        previousRushState = postRushState
+
+        // Subagent C: refresh the horn CTA every frame from the live
+        // game state. The CTA's `refresh` is the source of truth for
+        // the visual; the controller's rush state is the source of
+        // truth for whether a rush is in flight.
+        hornNode.liveBearCount = bears.count
+        hornNode.currentTime = currentTime
+        let cooldownRemaining: TimeInterval? = {
+            if let end = economy.hornCooldownEndTime, end > currentTime {
+                return end - currentTime
+            }
+            return nil
+        }()
+        hornNode.refresh(
+            rushState: postRushState,
+            isFrontierTrialActive: economy.frontierTrialActive,
+            trialRequiresBears: economy.frontierTrialActive
+                && economy.frontierTrialProgress.bears < economy.frontierTrialProgress.bearTarget,
+            hasReadyAd: RewardedAdProvidingBox.shared.isReady,
+            liveBearCount: bears.count,
+            hornUsesThisTrial: economy.hornUsesThisTrial,
+            cooldownRemaining: cooldownRemaining
+        )
+
+        // Subagent D: trial-completion cancel guard. The spec says
+        // "When the objective completes mid-rush: allow already spawned
+        // bears to remain, but cancel future waves unless continuing
+        // them is clearly intentional and safe." Future waves are
+        // cancelled by routing the rush to `.inactive` (NOT cooldown,
+        // NOT completion — those would either restart the horn's
+        // 90s cooldown or falsely celebrate the rush as "done").
+        // Already-spawned bears are left on screen — the controller's
+        // `onRushCancelled` does not touch the bear list.
+        if economy.frontierTrialActive {
+            let trial = economy.frontierTrialProgress
+            let targetMet = trial.bears >= trial.bearTarget
+            let rushInFlight: Bool = {
+                switch bearRushController.state {
+                case .warning, .active: return true
+                case .inactive, .cooldown: return false
+                }
+            }()
+            if targetMet && rushInFlight {
+                bearRushController.cancelRush(reason: .trialCompleted)
+                showToast("TRIAL COMPLETE — bear objective done mid-rush.", duration: 2.5)
+                // Subagent E: fire the `bear_rush_trial_completed`
+                // event on the same edge. The event captures the
+                // cross-feature relationship ("the player used a
+                // rush and the trial finished mid-rush") which the
+                // per-rush `bear_rush_completed` and per-bear
+                // analytics don't otherwise expose. Fires only
+                // when a rush is in flight (not when the target is
+                // met outside a rush) so the property set stays
+                // scoped to the rush-aware path.
+                Analytics.shared.track(
+                    .bearRushTrialCompleted,
+                    properties: [
+                        .chapter: String(economy.frontierChapter),
+                        .usesThisTrial: String(economy.hornUsesThisTrial)
+                    ]
+                )
+            }
+        }
 
         switch worldMode {
         case .camp:
@@ -1723,6 +2124,13 @@ final class GameScene: SKScene {
         isWorldTransitioning = true
         joystick.end()
         joystickTouch = nil
+        // Subagent D: cancel any in-flight bear rush. A rush is a
+        // camp-only feature — the bears it spawns are camp bears, not
+        // expedition guards, and they have no representation in the
+        // expedition world. Leaving the rush running would let it
+        // fire `onWaveStarted` callbacks during the fade-out and try
+        // to spawn camp bears into a hidden camp world.
+        cancelRushForLifecycle(reason: .expeditionEntered)
         _ = economy.enterUnlockedExpedition()
         // Re-read after entering: `enterUnlockedExpedition` normalizes the
         // phase, so the build must use the persisted (not captured) run.
@@ -1826,6 +2234,13 @@ final class GameScene: SKScene {
         // camp needs nothing either — the camp was already built above.
         guard run.phase != .rewarded else { return }
         guard economy.expeditionLocation == .expedition else { return }
+        // Subagent D: a force-quit during a rush would relaunch the
+        // app directly into the expedition world (no camp fade-in),
+        // so the rush controller would otherwise sit in `.warning` /
+        // `.active` with no camp to spawn into. Cancel it now — the
+        // rush is unrecoverable across a force-quit anyway (we don't
+        // persist the controller's per-rush bookkeeping).
+        cancelRushForLifecycle(reason: .expeditionEntered)
         activeExpeditionRun = run
         buildExpedition(for: run)
         chief.removeFromParent()
@@ -2150,6 +2565,11 @@ final class GameScene: SKScene {
         let downed = chief.takeDamage(damage)
         spawnRedImpact(at: chief.position)
         if downed {
+            // Subagent D: a downed-on-expedition cancel is unusual
+            // (rushes are camp-only), but defensive — covers the
+            // rare case of a stray rush state being alive when the
+            // chief takes a fatal expedition hit.
+            cancelRushForLifecycle(reason: .chiefDefeated)
             // Respawn at spawn with full health and a 3s hit cooldown.
             if let layout = activeExpeditionLayout {
                 chief.position = layout.spawn
@@ -2726,6 +3146,13 @@ final class GameScene: SKScene {
         let downed = chief.takeDamage(damage)
         spawnRedImpact(at: chief.position)
         if downed {
+            // Subagent D: the chief is the player. A rush against the
+            // player is no longer a rush. Cancel it here so already-
+            // spawned bears are not left in a half-cancelled state
+            // (the controller routes the cancel through its
+            // `onRushCancelled` callback, which is wired to the
+            // "RUSH CANCELLED — warm up at the kitchen" toast).
+            cancelRushForLifecycle(reason: .chiefDefeated)
             showToast("The bear knocked you down!\nWarm up at the kitchen and try again.", duration: 2.8)
             chief.position = CGPoint(x: Tuning.firePos.x, y: Tuning.firePos.y - 94)
             chief.restoreHealth()
@@ -2766,21 +3193,59 @@ final class GameScene: SKScene {
             // The controller guarantees one fire per (waveIndex, rushID).
             // Spawn the wave's bears now.
             self?.spawnRushWave(count: BearRushTuning.bearsPerWave)
+            // Subagent C: surface a wave toast AFTER the blast fades.
+            // The blast itself is 1.0s; the first wave fires at the
+            // warning→active edge, so the wave 0 toast lands ~0s
+            // after the blast finishes its fade-out. Waves 1 and 2
+            // land 7s apart, in their natural cadence. The toast
+            // is 1-indexed for display (per the empirical playtest
+            // spec).
+            let displayIndex = waveIndex + 1
+            self?.showToast("BEAR RUSH • WAVE \(displayIndex)/\(BearRushTuning.waveCount)", duration: 1.4)
             #if DEBUG
             print("🐻‍❄️ bear rush wave \(waveIndex) fired (\(BearRushTuning.bearsPerWave) bears)")
             #endif
+            // Subagent E: bump the per-rush wave counter. Read in
+            // the `onRushCompleted` callback to populate the
+            // `bear_rush_completed` event's `waves_spawned` property.
+            // Idempotent because the controller guarantees one fire
+            // per (waveIndex, rushID).
+            self?.rushAnalyticsRecordWaveFired()
         }
         bearRushController.onRushCompleted = { [weak self] in
+            // Subagent C: the rush is over, all three waves fired.
+            // The controller's `.cooldown` state begins here; the
+            // horn CTA's `refresh` will pick up the new state on
+            // the next frame and surface "Horn ready in M:SS".
+            self?.showToast("THE HUNT ENDS", duration: 1.6)
             #if DEBUG
             print("🐻‍❄️ bear rush completed — cooldown begins")
             #endif
-            _ = self // subagent C will hook the UI toast here
+            // Subagent E: fire the `bear_rush_completed` event with
+            // the per-rush accumulators. Safe to call after C's
+            // `showToast` — the analytics call is non-blocking and
+            // has no visible side effect.
+            self?.rushAnalyticsRecordCompleted()
         }
         bearRushController.onRushCancelled = { [weak self] reason in
             #if DEBUG
             print("🐻‍❄️ bear rush cancelled: \(reason.rawValue)")
             #endif
-            _ = self // subagent D will hook the lifecycle cancel handling here
+            // Subagent D: surface a "rush cancelled" toast to the
+            // player. The exact copy depends on the cancel reason
+            // (see `showRushCancelledToast`). App-backgrounded and
+            // trial-completed are no-ops here because the former
+            // backgrounded the app (toast would be invisible) and the
+            // latter is toasted directly from the update loop with a
+            // richer copy.
+            self?.showRushCancelledToast(reason: reason)
+            // Subagent E: clear the per-rush accumulators. A
+            // cancelled rush never reaches `onRushCompleted`, so the
+            // values would otherwise leak into the next rush's
+            // accumulators (the .inactive → .inactive edge-detect in
+            // `update(_:currentTime:)` also handles this, but doing
+            // it here is a belt-and-braces guarantee).
+            self?.rushAnalyticsRecordCancelled()
         }
     }
 
@@ -2806,6 +3271,13 @@ final class GameScene: SKScene {
         let availableSlots = max(0, liveCap - bears.count)
         let spawnCount = min(count, availableSlots)
         guard spawnCount > 0 else { return }
+        // Subagent E: bump the per-rush bear counter with the actual
+        // spawn count (post-cap). A wave that hit the live cap and
+        // spawned zero bears still counts as "fired" from the
+        // controller's perspective, but contributes 0 to
+        // `bears_spawned` so the analytics dashboard surfaces the
+        // saturation case. Read in `onRushCompleted`.
+        rushAnalyticsRecordBearsPlaced(spawnCount)
 
         // Three spawn directions matching the natural spread of bears
         // mid-fight. The "lower" direction is closer to the camp
@@ -2863,6 +3335,82 @@ final class GameScene: SKScene {
             )
             bears.append(BearAgent(node: bear, target: target))
         }
+    }
+
+    // MARK: - Subagent E — analytics
+    //
+    // Per-rush accumulators + helpers for the
+    // `bear_rush_completed` event. The state is reset on the
+    // .inactive → .warning edge (in `update(_:currentTime:)`) and
+    // the event fires from the `onRushCompleted` callback in
+    // `wireBearRushControllerCallbacks`. A cancel path clears the
+    // state so the next rush starts from a clean slate.
+    //
+    // Why these are private (not on the controller): the controller
+    // is a pure state machine with no analytics surface. Adding
+    // analytics to it would couple it to a specific backend shape.
+    // Keeping the bookkeeping on the scene lets the controller stay
+    // backend-agnostic and lets the analytics layer swap out without
+    // touching the rush state machine.
+
+    private func rushAnalyticsRecordWaveFired() {
+        rushAnalyticsWavesFired += 1
+    }
+
+    private func rushAnalyticsRecordBearsPlaced(_ count: Int) {
+        guard count > 0 else { return }
+        rushAnalyticsBearsPlaced += count
+    }
+
+    /// Fire the `bear_rush_completed` event with the per-rush
+    /// accumulators. Reads `rushAnalyticsStartTime` to compute
+    /// `rush_duration_seconds`. If the start time is missing
+    /// (e.g. the rush was force-armed by tests, or the update loop
+    /// hasn't observed the .inactive → .warning edge yet), the
+    /// duration is reported as 0 — the rest of the event is still
+    /// well-formed and worth firing.
+    private func rushAnalyticsRecordCompleted() {
+        let duration: TimeInterval
+        if let start = rushAnalyticsStartTime {
+            // `lastTime` is the scene clock at the start of the
+            // current update tick — close enough to "now" for an
+            // analytics duration. Falls back to 0 if `lastTime`
+            // somehow hasn't been set yet (fresh scene, no update
+            // tick).
+            let now = lastTime == 0 ? 0 : lastTime
+            duration = max(0, now - start)
+        } else {
+            duration = 0
+        }
+        Analytics.shared.track(
+            .bearRushCompleted,
+            properties: [
+                .chapter: String(economy.frontierChapter),
+                .usesThisTrial: String(economy.hornUsesThisTrial),
+                .rushDurationSeconds: String(format: "%.2f", duration),
+                .wavesSpawned: String(rushAnalyticsWavesFired),
+                .bearsSpawned: String(rushAnalyticsBearsPlaced)
+            ]
+        )
+        // Clear the accumulators so the next rush starts from a
+        // clean slate. The .inactive → .warning edge-detect in
+        // `update(_:currentTime:)` would also reset, but doing it
+        // here is a belt-and-braces guarantee against any code path
+        // that bypasses the edge (tests, future state-machine
+        // changes).
+        rushAnalyticsStartTime = nil
+        rushAnalyticsWavesFired = 0
+        rushAnalyticsBearsPlaced = 0
+    }
+
+    /// Clear the per-rush accumulators on a cancellation. A
+    /// cancelled rush never reaches `onRushCompleted`, so the
+    /// values would otherwise leak into the next rush's
+    /// accumulators.
+    private func rushAnalyticsRecordCancelled() {
+        rushAnalyticsStartTime = nil
+        rushAnalyticsWavesFired = 0
+        rushAnalyticsBearsPlaced = 0
     }
 
     // MARK: Selling
@@ -4108,5 +4656,122 @@ final class GameScene: SKScene {
     /// Simple y-sort: lower on screen renders on top.
     private func zFor(y: CGFloat) -> CGFloat {
         500 - y * 0.05
+    }
+
+    // MARK: - Hunting Horn: presentation gate (subagent C)
+    //
+    // The horn CTA calls `requestRushPresentation` on tap. This
+    // method is the gameplay-side gate: the actual rewarded ad is
+    // presented by the view controller (so it owns the UIKit
+    // `present(from:)` source). The flow is:
+    //
+    //   1. Check `economy.canUseHorn` — if false, surface a toast
+    //      that names the reason and bail. This is a fast feedback
+    //      path so the player never wonders why the horn did
+    //      nothing.
+    //   2. Call the view controller's `rewardedAdPresenter` closure
+    //      with two child closures: a no-arg "reward" and an
+    //      `(Error) -> Void` "failure". The view controller does
+    //      the AdMob work and fires one of them.
+    //   3. On reward, the view controller posts the
+    //      `bearRushRewardEarned` notification (per D's contract).
+    //      D's notification handler (when D ships) calls
+    //      `BearRushRewardHandler.applyReward` which does the
+    //      double-callback guard + recordHornUse + startRush. The
+    //      update loop's `.inactive → .warning` edge detect then
+    //      fires `bear_rush_started` analytics + the horn blast.
+    //   4. On failure, the failure closure shows a brief "ad
+    //      unavailable" toast on the scene.
+    private func requestRushPresentation() {
+        let now = lastTime == 0 ? 0 : lastTime
+        let eligible = economy.canUseHorn(
+            now: now,
+            liveBearCount: bears.count,
+            hasReadyAd: RewardedAdProvidingBox.shared.isReady
+        )
+        if !eligible {
+            showHornIneligibleToast()
+            return
+        }
+        // Guard against a re-entry: if a rush is already in flight
+        // the controller is the source of truth (canUseHorn would
+        // have allowed it because the economy's cooldown is
+        // separate from the controller's, but the controller
+        // would reject the startRush). Skip the ad entirely.
+        switch bearRushController.state {
+        case .inactive:
+            break
+        case .warning, .active, .cooldown:
+            return
+        }
+        guard let presenter = viewController?.rewardedAdPresenter else {
+            // No presenter (the view controller went away, or the
+            // bridge closure wasn't installed). Surface a generic
+            // failure toast and bail — never silently drop a tap.
+            showAdUnavailableToast()
+            return
+        }
+        presenter(
+            { [weak self] in
+                // The reward closure is a no-op on the scene side:
+                // the view controller already posted the
+                // `bearRushRewardEarned` notification that drives
+                // the rush. We keep the closure so the presenter
+                // can signal back "reward landed" if it ever needs
+                // to (e.g. for sequencing), but the current
+                // implementation doesn't.
+                _ = self
+            },
+            { [weak self] _ in
+                self?.showAdUnavailableToast()
+            }
+        )
+    }
+
+    /// Brief toast when the horn CTA was tapped but canUseHorn
+    /// returned false. The text names the actual reason (the
+    /// economy's canUseHorn is the canonical source) so the player
+    /// learns what to do instead.
+    private func showHornIneligibleToast() {
+        let now = lastTime == 0 ? 0 : lastTime
+        if !economy.frontierTrialActive {
+            showToast("The horn is for frontier trials only.", duration: 2.4)
+            return
+        }
+        let progress = economy.frontierTrialProgress
+        if progress.bears >= progress.bearTarget {
+            showToast("The bear objective is already complete.", duration: 2.4)
+            return
+        }
+        if economy.hornUsesThisTrial >= BearRushTuning.maxRushesPerTrial {
+            showToast("Both rushes are spent for this trial.", duration: 2.4)
+            return
+        }
+        if let end = economy.hornCooldownEndTime, now < end {
+            showToast("Horn on cooldown.", duration: 2.2)
+            return
+        }
+        if bears.count >= 2 {
+            showToast("Two bears or fewer required.", duration: 2.4)
+            return
+        }
+        if !RewardedAdProvidingBox.shared.isReady {
+            showToast("Loading the ad… try again in a moment.", duration: 2.2)
+            return
+        }
+        // Catch-all: the canUseHorn gate rejected the tap but
+        // none of the reasons above applied. Show a generic
+        // message so the player isn't left wondering.
+        showToast("The horn is not ready right now.", duration: 2.2)
+    }
+
+    /// Toast surfaced by the view controller's onFailure callback
+    /// (the ad failed to present, an AdMob internal error, the ad
+    /// is no longer ready, etc.). Distinct from the
+    /// "horn ineligible" toast above so the player can tell the
+    /// difference between "you can't press this right now" and
+    /// "the ad didn't work".
+    private func showAdUnavailableToast() {
+        showToast("Ad unavailable. Try again later.", duration: 2.4)
     }
 }

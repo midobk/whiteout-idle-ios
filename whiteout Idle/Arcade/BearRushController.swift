@@ -111,6 +111,23 @@ final class BearRushController {
     /// concern of `Economy.canUseHorn`). Starting while the controller
     /// is already in `.warning` or `.active` is a no-op; starting during
     /// `.cooldown` is a no-op.
+    ///
+    /// Safe live-enemy cap (subagent D documentation): the controller
+    /// does NOT enforce a per-frame spawn cap on the camp. That cap
+    /// lives in `GameScene.spawnRushWave`, which uses
+    /// `min(economy.maxBears, BearRushTuning.safeLiveEnemyLimit)`.
+    /// The rationale is here so a future tuning pass sees the
+    /// reasoning: the cap is a scene-side guard because the scene is
+    /// the only place that knows how many bears are currently alive;
+    /// a controller-side cap would either duplicate that knowledge
+    /// or require passing the live bear count into every `update`
+    /// call. The controller therefore fires `onWaveStarted` exactly
+    /// once per scheduled wave (idempotency contract above) and trusts
+    /// the scene to honor the cap. The cap value lives in
+    /// `BearRushTuning.safeLiveEnemyLimit`; do NOT raise it without
+    /// also raising `Economy.maxBears` or the hunting ground will
+    /// visibly overflow on a chapter where the camp cap is lower
+    /// than the rush cap.
     func startRush(currentTime: TimeInterval) {
         switch state {
         case .inactive:

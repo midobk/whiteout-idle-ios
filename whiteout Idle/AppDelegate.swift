@@ -42,10 +42,24 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     func applicationWillResignActive(_ application: UIApplication) {
         // Sent when the application is about to move from active to inactive state. This can occur for certain types of temporary interruptions (such as an incoming phone call or SMS message) or when the user quits the application and it begins the transition to the background state.
         // Use this method to pause ongoing tasks, disable timers, and invalidate graphics rendering callbacks. Games should use this method to pause the game.
+        // Hunting Horn (issue #2 subagent D): a rush in flight must be
+        // cancelled the moment the app loses foreground, regardless of
+        // whether it is briefly resigning (incoming call) or fully
+        // backgrounding (user pressed home). The scene observes the
+        // posted notification and decides whether the controller is
+        // actually active — AppDelegate stays decoupled from SpriteKit.
+        NotificationCenter.default.post(name: .bearRushAppBackgrounded, object: nil)
     }
 
     func applicationDidEnterBackground(_ application: UIApplication) {
         // Use this method to release shared resources, save user data, invalidate timers, and store enough application state information to restore your application to its current state in case it is terminated later.
+        // Hunting Horn: also fire on a full backgrounding — `willResignActive`
+        // already posted for the resign path, but a fast app-switch that
+        // skips resign (rare, but observed on some iOS 18 builds) will
+        // only land here. The scene's observer is idempotent against
+        // duplicate posts (the controller's `cancelRush` is a no-op when
+        // the state is already `.inactive` or `.cooldown`).
+        NotificationCenter.default.post(name: .bearRushAppBackgrounded, object: nil)
     }
 
     func applicationWillEnterForeground(_ application: UIApplication) {
