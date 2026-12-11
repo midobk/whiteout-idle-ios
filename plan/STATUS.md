@@ -2,10 +2,10 @@
 
 ## Current
 - Branch: `feature/systems` (cut from `main` @ 2c30a07 after A0)
-- Current task: A4. Part 2 done: decaying endless tail (D-008), checked against the owner's Ch57 iPhone save. Open: the `-timeScale 1` core-camp check. Two real-time runs stalled on autoplay bugs: the counter route was fixed, and a bear parked in the gate is still open (see Known issues).
+- Current task: A4 **done**. All BALANCE rules are met, including the real-time core camp at 17.7 min (`-timeScale 1`, simulator). Next: A5 Save-data safety.
 - A3: device force-quit check **PASS** (M3_STATUS, Device). M3 §11 is 10 PASS, 4 CODE, 13 OPEN (visual items).
-- A15 pilot (`art-drop-00` @ aef4c1a): merged (7850a5e). Validator passes. Verdict **CHANGES** in ART_FEEDBACK: chief soles 52 px @3x below the anchor; door 231 px vs chief 312 px. Waiting for `art-drop-00b`.
-- Next: finish A4 (autoplay gate fix, then the real-time run), then A5 Save-data safety.
+- A15 pilot: `art-drop-00` CHANGES, then `art-drop-00b` **PASS** (merged). The chief's feet sit 1 pt above the cross on the iPhone 14 (ART_FEEDBACK). B may start the bulk render.
+- Owner save note: between two of A's device runs on 2026-12-10, the OPEN FRONTIER pad on the owner's Ch57 save went from 0 to fully paid (57,268,471,850 moved from cash into the pad), and the chief stood on the pad. A's launches had no autoplay or input, so this came from someone playing on the phone. The frontier itself unlocks after the Aurora Basin trial (caches 0/3, guards 0/2). Nothing was lost: fstep stays 639.
 - Blockers: none. The iPhone is intermittent: it was available, then unavailable for a few minutes, then available again.
 
 ## Last green verification (A4 part 2 + A15 pilot, 2026-12-10)

@@ -58,7 +58,7 @@ Chapter growth Ch5 → Ch8: +3.4%, +1.1%, 0% (limit 8%). Ch9-12 (solver only, Ch
 | Automated share 25% (±8) / ≥ 50% / ≥ 65% | 23% / 64% / 80% | `test_automatedShareTargets` |
 | 4 boosts per hour shorten a chapter by ≤ 25% | 24.8-25.0% | `test_rewardedBoostsShortenAChapterByAtMost25Percent` |
 | Pad counts 10/6/9/16/16/16/16 | match | `test_padCountsMatchSchedule` |
-| Core camp in 15 ± 3 min at `-timeScale 1` (real autoplay) | pending (run in progress at A4 part 1) | simulator VC-3 run |
+| Core camp in 15 ± 3 min at `-timeScale 1` (real autoplay) | **17.7 min** (step 10 at gt 1059 s; 0 crashes, 60 fps throughout) after the A4 part 3 autoplay fix | simulator VC-3 run, 1200 s |
 
 ## Tuning changes (ArcadeState.swift)
 | What | Before | After | Why |

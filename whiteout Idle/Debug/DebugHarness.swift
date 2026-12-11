@@ -17,6 +17,7 @@
 //    -expedition 1     enter the unlocked expedition right after launch.
 //    -artDebug 1       magenta cross on chief/building node origins (A15 feet check).
 //    -returnToCamp 1   leave the expedition through the arch's own return path.
+//    -snapshot N       from N s, render the scene 5x (3 s apart) to Documents/wi_snapshot_K.png (device evidence).
 //
 //  Telemetry: one `WI_TELEMETRY ...` stdout line every 5 real seconds,
 //  plus one `WI_LAUNCH first_frame_ms=...` line on the first frame.
@@ -38,6 +39,7 @@ nonisolated struct DebugLaunchOptions: Equatable {
     var expedition = false
     var artDebug = false
     var returnToCamp = false
+    var snapshotAfter: Double = 0
 
     static let maxTimeScale = 8
     static let maxStartChapter = 60
@@ -58,6 +60,9 @@ nonisolated struct DebugLaunchOptions: Equatable {
         options.expedition = flag("-expedition")
         options.artDebug = flag("-artDebug")
         options.returnToCamp = flag("-returnToCamp")
+        if let raw = value("-snapshot"), let secs = Double(raw), secs.isFinite, secs > 0 {
+            options.snapshotAfter = min(secs, 600)
+        }
         if let raw = value("-startChapter"), let chapter = Int(raw), chapter >= 1 {
             options.startChapter = min(chapter, maxStartChapter)
         }

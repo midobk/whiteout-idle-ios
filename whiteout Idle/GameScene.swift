@@ -244,6 +244,7 @@ final class GameScene: SKScene {
     #if DEBUG
     private var debugAutoplayVector: CGVector?
     private var debugLaunchApplied = false
+    private var debugSnapshotsTaken = 0
     #endif
 
     // MARK: - Scene lifecycle
@@ -4825,10 +4826,43 @@ extension GameScene {
             debugAutoplayVector = autoplay.vector(for: makeAutoplayWorld(), dt: scaledDelta)
         }
         if harness.options.artDebug, Int(currentTime * 60) % 30 == 0 { debugAttachArtCrosses() }
+        if harness.options.snapshotAfter > 0, debugSnapshotsTaken < 5,
+           (DebugHarness.secondsSinceProcessStart() ?? 0)
+               >= harness.options.snapshotAfter + Double(debugSnapshotsTaken) * 3 {
+            debugWriteSnapshot(index: debugSnapshotsTaken)
+            debugSnapshotsTaken += 1
+        }
         let mode = isWorldTransitioning ? "transition" : (worldMode == .camp ? "camp" : "expedition")
         harness.frame(currentTime: currentTime, scaledDelta: scaledDelta,
                       scene: self, economy: economy, mode: mode)
         return harness.timeScale
+    }
+
+    /// `-snapshot N`: five renders of the scene (HUD included), 3 s apart from
+    /// N s after launch, as PNGs in the app's
+    /// Documents, so a device screenshot can be copied off with devicectl.
+    private func debugWriteSnapshot(index: Int) {
+        // drawHierarchy captures what the screen shows; SKView.texture(from:)
+        // flipped parts of the world on device (A15 pilot, 2026-12-10).
+        guard let view else {
+            print("WI_SNAPSHOT failed (no view)")
+            return
+        }
+        let image = UIGraphicsImageRenderer(bounds: view.bounds).image { _ in
+            _ = view.drawHierarchy(in: view.bounds, afterScreenUpdates: false)
+        }
+        guard let data = image.pngData(),
+              let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
+            print("WI_SNAPSHOT failed (encode)")
+            return
+        }
+        let url = docs.appendingPathComponent("wi_snapshot_\(index).png")
+        do {
+            try data.write(to: url, options: .atomic)
+            print("WI_SNAPSHOT Documents/wi_snapshot_\(index).png \(Int(image.size.width))x\(Int(image.size.height)) bytes=\(data.count)")
+        } catch {
+            print("WI_SNAPSHOT failed (\(error.localizedDescription))")
+        }
     }
 
     /// Telemetry: the chief's position (A4 autoplay stall diagnosis).
