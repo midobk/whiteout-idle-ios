@@ -14,3 +14,7 @@ audio and the three-repeat review file contain no third-party recordings or samp
 Lilita One Regular by Juan Montoreano is distributed under the SIL Open Font License 1.1. The font and its license ship in `whiteout Idle/Art/Fonts/` as `LilitaOne-Regular.ttf` and `OFL.txt`. The font binary is unmodified.
 
 [Google Fonts TTF](https://raw.githubusercontent.com/google/fonts/main/ofl/lilitaone/LilitaOne-Regular.ttf) · [Google Fonts license](https://raw.githubusercontent.com/google/fonts/main/ofl/lilitaone/OFL.txt)
+
+## P1 expedition audio and music
+
+The 15 P1 effects, two stingers, expedition ambience and two music loops are original synthesis from `art-src/scripts/wi_audio_p1.py`. The source uses seeded noise, oscillators and synthesized notes. The shipped files contain no third-party recordings or samples.

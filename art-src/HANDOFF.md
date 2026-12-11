@@ -93,3 +93,10 @@ Use Python 3.12 with Pillow ≥ 13 for the art pipeline. The validator uses
 - Visually inspected the panels, effects, icons, portraits and cards. The icons fit the 88% safe area and the portraits fit inside the 220 pt circle. The hit and level-up sequences have 14 distinct frames and use the specified catalog filenames.
 - All 36 manifest rows are final and add 48 imagesets. Validator self-test and catalog validation passed for 982 PNGs. Total shipped art is 55,547,507 bytes.
 - Next is B12 expedition ambience, music and remaining sound effects.
+
+## art-drop-09 · 2026-12-11
+
+- Added 15 original effects and two original stingers. All 17 are mono PCM16 at 44.1 kHz with the measured −3 dBFS peak, the authored 5 ms fade-out and at most 0.28 ms of leading silence.
+- The original 48-second expedition ambience measures −22.00 LUFS. The 50-second camp theme and 48-second expedition theme measure −18.01 and −18.00 LUFS respectively. All three stereo AAC loops are at 44.1 kHz and about 160 kbps. The container timelines are sample-exact and the decoded joins fall within adjacent audio variation.
+- The full validator and its self-test passed with the LaCie ffprobe. Shipped art totals 59,488,225 bytes against the 60,000,000 byte limit.
+- B13 starts when Agent A records screenshots ready in ART_FEEDBACK and provides the five raw captures.
