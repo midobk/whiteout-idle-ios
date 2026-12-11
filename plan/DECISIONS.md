@@ -60,3 +60,10 @@ Revisit if: the owner prefers their late save to stay fast. A one-line flag can 
 - **Forward jumps.** These use the existing 8 h cap (`Economy.offlineCapSeconds`). The 16 h VIP cap comes with the VIP entitlement in A12/A13, because no entitlement exists yet.
 - **DEBUG harness.** `-resetSave` on the simulator also clears the vault, otherwise the next launch would restore the save it just reset. `-corruptSave 1` (simulator only, refused on device) is the fixture for testing the restore.
 Alternatives: restore whenever a newer snapshot exists (this risks rolling back live progress); also snapshot into the iCloud key-value store (needs an entitlement and owner sign-off; v1.1).
+
+### D-010 (2026-12-11, A) Art-drop-02 placement choices
+- `bld_furnace` (the fire pit) is the CookStation itself. It shows the cold frame when empty and loops `lit` while anything cooks. B's `prp_cookstation` stove stands beside it (+112 pt) as the cooked-food pickup, with the cooked pile on its top and its `cook` loop synced to the fire.
+- The buy pad switches to `prp_buypad_locked` when it is fully paid but still waiting on requirements, for example OPEN FRONTIER before the regional trial.
+- Collision for B buildings comes from the manifest footprint: half width = W × 32 pt + 16, depth = D × 64 × sin 50° + 8, measured from the front-centre origin. Tiers t2/t3 reuse the t1 footprint until their rows ship.
+- Code shadows are drawn only where ASSET_SPEC §5 says "none" (characters, enemies: `fx_shadow_blob`). Stations, buildings and trees keep their baked shadow only.
+- Expedition decor (rocks, pines) keeps its legacy footprint until the P1 `exp_*` art ships, and uses B's art at the B aspect ratio and anchor.

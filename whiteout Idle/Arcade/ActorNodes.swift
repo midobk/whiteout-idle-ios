@@ -30,6 +30,8 @@ final class TreeNode: SKNode {
         groundShadow.position = CGPoint(x: 0, y: -2)
         addChild(groundShadow)
         addChild(sprite)
+        // B's pines carry a baked shadow (ASSET_SPEC §5).
+        if ArtSpec.pineVariants.contains(where: ArtCatalog.has) { groundShadow.isHidden = true }
     }
 
     required init?(coder aDecoder: NSCoder) { fatalError("init(coder:) not used") }

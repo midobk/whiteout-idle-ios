@@ -40,6 +40,12 @@ func makeSoftShadow(size: CGSize) -> SKShapeNode {
 
 /// A little green banknote. Used for every cash animation.
 func makeBillNode() -> SKNode {
+    // A15 (art-drop-02): B's bill; the 48-pt cell's note is about 34 pt wide,
+    // matching the legacy 34 × 20 note.
+    if ArtCatalog.has("res_cash_bill") {
+        return ArtCatalog.specSprite("res_cash_bill", category: .carryItem, fallback: "res_cash_bill",
+                                     legacySize: ArtCategory.carryItem.cell)
+    }
     let group = SKNode()
     let rim = SKSpriteNode(color: ArcadeColor.billDark, size: CGSize(width: 34, height: 20))
     let body = SKSpriteNode(color: ArcadeColor.bill, size: CGSize(width: 30, height: 16))
@@ -156,6 +162,8 @@ final class SellPadNode: SKNode {
             chip.fillColor = ArcadeColor.ink.withAlphaComponent(0.82)
             chip.strokeColor = ArcadeColor.padYellow
             chip.lineWidth = 2
+            // Left of centre so the camp gate's post never covers it.
+            label.position = CGPoint(x: -18, y: -14)
             chip.position = label.position
             chip.zPosition = 1
             addChild(chip)
@@ -185,6 +193,17 @@ final class BuyPadNode: SKNode {
     private let buildLabel: SKLabelNode
     private let padSize = CGSize(width: 124, height: 124)
     private var shownFraction: CGFloat = 0
+    private weak var padDecal: SKSpriteNode?
+    private var isLocked = false
+
+    /// A15 (art-drop-02): fully paid but still waiting on requirements (e.g.
+    /// OPEN FRONTIER before the regional trial) shows B's locked decal.
+    func setLocked(_ locked: Bool) {
+        guard locked != isLocked, let padDecal else { return }
+        isLocked = locked
+        padDecal.texture = ArtCatalog.texture(locked ? "prp_buypad_locked" : "prp_buypad_active",
+                                              fallback: "prp_buypad_active")
+    }
 
     init(step: BuildStep, benefit _: String = "") {
         self.step = step
@@ -216,6 +235,7 @@ final class BuyPadNode: SKNode {
             decal.anchorPoint = CGPoint(x: 0.5, y: 0.5)
             decal.zPosition = -1
             addChild(decal)
+            padDecal = decal
             fill.size = CGSize(width: 96, height: 56)
             fill.position = CGPoint(x: 0, y: -27)
         } else {
@@ -314,6 +334,10 @@ final class CookStation: SKNode {
         CGPoint(x: 12, y: 62), CGPoint(x: 34, y: 52)
     ]
     private weak var furnaceSprite: SKSpriteNode?
+    private weak var stoveSprite: SKSpriteNode?
+    private var stoveAnimator: SpriteAnimator?
+    private var pileOrigin = CGPoint(x: 74, y: 6)
+    private var pileRowStep: CGFloat = 14
     private var furnaceAnimator: SpriteAnimator?
     private var smokeY: CGFloat = 120
     private var isLit = false
@@ -326,9 +350,12 @@ final class CookStation: SKNode {
         isLit = lit
         if lit {
             furnaceAnimator.playLoop("lit")
+            stoveAnimator?.playLoop("cook")
         } else {
             furnaceSprite.removeAllActions()
             furnaceSprite.texture = ArtCatalog.texture("bld_furnace_cold", fallback: "furnace")
+            stoveSprite?.removeAllActions()
+            stoveSprite?.texture = ArtCatalog.texture("prp_cookstation_idle", fallback: "prp_cookstation_idle")
         }
     }
 
@@ -339,6 +366,7 @@ final class CookStation: SKNode {
 
         let shadow = makeSoftShadow(size: CGSize(width: 150, height: 42))
         shadow.position = CGPoint(x: 0, y: -8)
+        shadow.isHidden = ArtCatalog.has("bld_furnace_cold") // B's pit has a baked shadow
         addChild(shadow)
 
         let furnace = ArtCatalog.specSprite("bld_furnace_cold", category: .station, fallback: "furnace",
@@ -355,6 +383,20 @@ final class CookStation: SKNode {
             slotOffsets = [CGPoint(x: -30, y: 34), CGPoint(x: -10, y: 44),
                            CGPoint(x: 14, y: 44), CGPoint(x: 34, y: 34)]
             smokeY = 76
+        }
+        // B's stove stands beside the pit; cooked food is served from its top
+        // (D-010). It runs its `cook` loop while the pit is lit.
+        if ArtCatalog.has("prp_cookstation_idle") {
+            let stove = ArtCatalog.specSprite("prp_cookstation_idle", category: .station,
+                                              fallback: "prp_cookstation_idle",
+                                              legacySize: ArtCategory.station.cell)
+            stove.position = CGPoint(x: 112, y: -8)
+            addChild(stove)
+            stoveSprite = stove
+            let animator = SpriteAnimator(sprite: stove, asset: "prp_cookstation")
+            stoveAnimator = ArtCatalog.frames(asset: "prp_cookstation", anim: "cook", dir: nil).isEmpty ? nil : animator
+            pileOrigin = CGPoint(x: 88, y: 60)
+            pileRowStep = 11
         }
 
         let emitter = SKEmitterNode()
@@ -425,7 +467,7 @@ final class CookStation: SKNode {
 
     private func addCookedToPile(kind: CarryKind) {
         let cooked = CarryItemNode.makeVisual(kind: kind)
-        cooked.position = CGPoint(x: 74, y: 6)
+        cooked.position = pileOrigin
         cooked.zPosition = 5
         cooked.setScale(0.2)
         addChild(cooked)
@@ -454,8 +496,8 @@ final class CookStation: SKNode {
         for (index, meal) in cookedPile.enumerated() {
             let column = index / 7
             let row = index % 7
-            meal.visual.position = CGPoint(x: 74 + CGFloat(column) * 27,
-                                           y: 6 + CGFloat(row) * 14)
+            meal.visual.position = CGPoint(x: pileOrigin.x + CGFloat(column) * 27,
+                                           y: pileOrigin.y + CGFloat(row) * pileRowStep)
             meal.visual.zPosition = 5 + CGFloat(index) * 0.01
         }
     }

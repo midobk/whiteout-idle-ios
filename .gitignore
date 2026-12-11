@@ -12,6 +12,7 @@ DerivedData/
 
 # Build / cache outputs (local tooling)
 build-device/
+build-mac/
 build-economy/
 build-sim/
 graphify-out/

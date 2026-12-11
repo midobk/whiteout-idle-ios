@@ -144,6 +144,30 @@ nonisolated enum ArtSpec {
         "\(asset)_idle_fr_00"
     }
 
+    /// Ground footprints (width × depth, metres) from the manifest notes, for
+    /// collision boxes (A15 step 3). Origin is the footprint's front-centre.
+    static let footprints: [String: CGSize] = [
+        "bld_townhall_t1": CGSize(width: 3.55, height: 2.56),
+        "bld_cookhouse_t1": CGSize(width: 3.87, height: 2.48),
+        "bld_hunterlodge_t1": CGSize(width: 3.54, height: 2.62),
+        "bld_lumbermill_t1": CGSize(width: 4.00, height: 2.65),
+        "bld_furnace": CGSize(width: 1.54, height: 1.33),
+        "prp_cookstation": CGSize(width: 1.48, height: 1.25),
+        "prp_counter_t1": CGSize(width: 1.46, height: 0.83),
+        "prp_counter_t2": CGSize(width: 1.72, height: 0.83),
+        "prp_sellpad": CGSize(width: 1.46, height: 0.83),
+        "prp_buypad_active": CGSize(width: 1.59, height: 1.21)
+    ]
+    static let pointsPerMetre: CGFloat = 64
+    /// The 50° camera elevation shortens ground depth on screen by sin 50°.
+    static let depthForeshortening: CGFloat = 0.766
+
+    /// Screen-space footprint in points: half width and projected depth.
+    static func screenFootprint(_ id: String) -> (halfWidth: CGFloat, depth: CGFloat)? {
+        guard let metres = footprints[id] else { return nil }
+        return (metres.width * pointsPerMetre / 2, metres.height * pointsPerMetre * depthForeshortening)
+    }
+
     /// B ships three pine variants (art-drop-02); legacy art has one.
     static let pineVariants = ["prp_pine_a", "prp_pine_b", "prp_pine_c"]
     static func pineVariant(_ seed: Int) -> String { pineVariants[abs(seed) % pineVariants.count] }

@@ -19,6 +19,18 @@ final class CharacterGroundShadow: SKNode {
         restingAlpha = max(0, min(1, strength))
         super.init()
 
+        // A15 (art-drop-02): B's blob. Its visible ellipse fills about 57% ×
+        // 52% of the 64 × 32 cell, so the sprite is scaled to cover `size`.
+        if ArtCatalog.has("fx_shadow_blob") {
+            let blob = ArtCatalog.sprite("fx_shadow_blob", fallback: "fx_shadow_blob")
+            blob.size = CGSize(width: size.width / 0.57, height: size.height / 0.52)
+            blob.texture?.filteringMode = .linear
+            addChild(blob)
+            alpha = restingAlpha
+            zPosition = -20
+            return
+        }
+
         let halo = SKShapeNode(ellipseOf: size)
         halo.fillColor = SKColor(red: 0.07, green: 0.12, blue: 0.18, alpha: 0.08)
         halo.strokeColor = .clear

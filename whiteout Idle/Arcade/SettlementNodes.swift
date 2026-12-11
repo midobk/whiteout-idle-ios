@@ -59,9 +59,21 @@ final class WorkingBuildingNode: SKNode {
         collisionBottom = footprintBottom - 12
         collisionTop = footprintTop + 8
 
-        addContactShadow(width: metrics.building.width,
-                         footprintHalfWidth: footprintHalfWidth,
-                         footprintBottom: footprintBottom)
+        // A15: B's buildings have baked shadows and their own window light;
+        // collision follows the manifest footprint (front-centre origin).
+        let artID = Self.artID(for: role, level: level)
+        let hasArt = ArtCatalog.has(artID)
+        let tierOneID = artID.replacingOccurrences(of: "_t2", with: "_t1").replacingOccurrences(of: "_t3", with: "_t1")
+        if hasArt, let footprint = ArtSpec.screenFootprint(artID) ?? ArtSpec.screenFootprint(tierOneID) {
+            collisionHalfWidth = footprint.halfWidth + 16
+            collisionBottom = -12
+            collisionTop = footprint.depth + 8
+        }
+        if !hasArt {
+            addContactShadow(width: metrics.building.width,
+                             footprintHalfWidth: footprintHalfWidth,
+                             footprintBottom: footprintBottom)
+        }
 
         // Warm light spilling across the threshold makes the camp feel
         // inhabited while staying quieter than a floating status indicator.
@@ -94,6 +106,10 @@ final class WorkingBuildingNode: SKNode {
         windowGlow.position = metrics.windowPosition
         windowGlow.zPosition = 3.1
         addChild(windowGlow)
+        if hasArt {
+            windowGlow.isHidden = true
+            workLight.position = CGPoint(x: 0, y: 6)
+        }
 
         addNameplate(title, buildingWidth: metrics.building.width,
                      footprintBottom: footprintBottom)

@@ -1213,6 +1213,8 @@ final class GameScene: SKScene {
         pad.position = resolvedBuyPadPosition(for: step)
         pad.zPosition = -15
         pad.setPaid(economy.paidIntoCurrentPad)
+        pad.setLocked(economy.paidIntoCurrentPad >= (economy.currentStep?.price ?? .max)
+                      && !economy.currentPadHasAllRequirements)
         pad.alpha = 0
         pad.setScale(0.6)
         padLayer.addChild(pad)
@@ -3513,6 +3515,8 @@ final class GameScene: SKScene {
 
         cashHUD.setMoney(economy.money)
         pad.setPaid(economy.paidIntoCurrentPad)
+        pad.setLocked(economy.paidIntoCurrentPad >= (economy.currentStep?.price ?? .max)
+                      && !economy.currentPadHasAllRequirements)
         refreshHUD(force: true)
 
         let bill = makeBillNode()
