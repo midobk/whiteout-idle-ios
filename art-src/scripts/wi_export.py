@@ -47,20 +47,23 @@ def finish_shadow(image):
     return Image.composite(image, shadow, model)
 
 
-def fit_frame(image):
-    data = encode_png(image)
-    if len(data) <= FRAME_BUDGET:
-        return image, data
+def encode_pair(image, pair_budget):
     alpha = image.getchannel('A')
     rgb = image.convert('RGB')
-    for step in (2, 4, 6, 8, 10, 12, 16):
-        lut = [min(255, round(value / step) * step) for value in range(256)]
-        candidate = rgb.point(lut * 3).convert('RGBA')
-        candidate.putalpha(alpha)
-        data = encode_png(candidate)
-        if len(data) <= FRAME_BUDGET:
-            return candidate, data
-    raise ValueError(f'frame exceeds the {FRAME_BUDGET:,}-byte PNG budget after color optimization')
+    size_2x = (image.width * 2 // 3, image.height * 2 // 3)
+    for step in (1, 2, 4, 6, 8, 10, 12, 16):
+        candidate = image
+        if step > 1:
+            lut = [min(255, round(value / step) * step) for value in range(256)]
+            candidate = rgb.point(lut * 3).convert('RGBA')
+            candidate.putalpha(alpha)
+        high = encode_png(candidate)
+        if len(high) > FRAME_BUDGET:
+            continue
+        low = encode_png(candidate.resize(size_2x, Image.Resampling.LANCZOS))
+        if pair_budget is None or len(high) + len(low) <= pair_budget:
+            return high, low
+    raise ValueError('frame exceeds the PNG size budget after color optimization')
 
 
 def anchor_soles(image, anchor):
@@ -108,6 +111,8 @@ def export(args):
     if cell is None and 'cell_w' in row:
         cell = (int(row['cell_w']), int(row['cell_h']))
     geometry = profile(row['category'], cell)
+    if args.max_pair_bytes is not None and (args.max_pair_bytes <= 0 or geometry.single):
+        raise ValueError('--max-pair-bytes requires a positive limit and @2x/@3x output')
     if args.anchor_soles and row['category'] not in ('character', 'enemy'):
         raise ValueError('--anchor-soles requires a character or enemy sprite')
     row.update(id=args.id, cell_w=geometry.width, cell_h=geometry.height, anchor_x=.5, anchor_y=geometry.anchor)
@@ -134,10 +139,9 @@ def export(args):
         else:
             if geometry.shadow:
                 image = finish_shadow(image)
-            image, data = fit_frame(image)
-            (imageset_path / f'{name}@3x.png').write_bytes(data)
-            resized = image.resize((geometry.width * 2, geometry.height * 2), Image.Resampling.LANCZOS)
-            (imageset_path / f'{name}@2x.png').write_bytes(encode_png(resized))
+            high, low = encode_pair(image, args.max_pair_bytes)
+            (imageset_path / f'{name}@3x.png').write_bytes(high)
+            (imageset_path / f'{name}@2x.png').write_bytes(low)
     rows = sorted([current for current in rows if current['id'] != args.id] + [row], key=lambda item: item['id'])
     csv_path = SOURCE / 'manifest.csv'
     draft = csv_path.with_suffix('.tmp')
@@ -158,6 +162,7 @@ def main():
     parser.add_argument('--dirs')
     parser.add_argument('--anims', help='name:frames:fps[:impact], separated by semicolons')
     parser.add_argument('--anchor-soles', action='store_true', help='Align each frame’s opaque ground contact to the anchor')
+    parser.add_argument('--max-pair-bytes', type=int, help='Optional combined PNG byte budget per frame')
     parser.add_argument('--replaces')
     parser.add_argument('--priority', choices=('P0', 'P1', 'P2'))
     parser.add_argument('--status', choices=('wip', 'pilot', 'final'))
