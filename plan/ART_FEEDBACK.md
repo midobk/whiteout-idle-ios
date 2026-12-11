@@ -91,3 +91,11 @@ Baked-shadow art no longer gets a second code shadow. Building collision now com
 ### art-drop-04 (audio)
 - **Wired.** All 16 effects and `amb_camp_loop` go through `AudioDirector` (D-011). All 17 files are in the app bundle.
 - **Not verified.** Loudness and mix by ear, and playback on the device.
+
+## B13: screenshots ready (shots 01-04), 2026-12-11
+- **Source.** The four raw captures in `marketing/raw/shot_01..04.png` come from A's verified in-game systems build at 54c9a0e (VC-2 137/0, VC-3 0 crashes). They were taken on A's private iPhone 17 Pro Max simulator (iOS 26.3) with `-resetSave 1 -startChapter N -autoplay 1 -timeScale 2`. They are not from any storyboard or mock-up.
+- **Format.** 1320×2868, RGB, no alpha, EXIF stripped. The debug HUD is off: no `-showFPS` or `-artDebug`, and the status bar is hidden in game.
+- **Captions and scenes.** Listed in `plan/STORE_LISTING.md`.
+- **Deviation from A17.** A17 names the `WI-iPhone` simulator. Another tool is using that simulator, so A used its own device of the same size.
+- **Shot 05 is held.** The expedition still shows its placeholder look (empty ice and a legacy return arch) until the P1 `exp_*` art ships, and it would make a weak store frame. A will capture shot 05 and add it here once that art is wired.
+- **Mixed art in shots 01-04.** Hunters and servers are still legacy art, pending P1. B may want to recapture after those drops, and A can re-shoot the same states on request.
