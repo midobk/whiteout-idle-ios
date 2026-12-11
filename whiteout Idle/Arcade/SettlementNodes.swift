@@ -791,6 +791,9 @@ final class RunnerWorkerNode: SKNode {
     private let sprite: SKSpriteNode
     private var meals: [(visual: SKNode, kind: CarryKind)] = []
     private var walkPhase: CGFloat = 0
+    /// A15 (art-drop-05): `chr_runner` idle/walk with the meals on its tray.
+    private var artAnimator: SpriteAnimator?
+    var usesArt: Bool { artAnimator != nil }
 
     var carriedCount: Int { meals.count }
     var nextMealKind: CarryKind? { meals.last?.kind }
@@ -805,12 +808,21 @@ final class RunnerWorkerNode: SKNode {
         shadow.position = CGPoint(x: 0, y: -4)
         addChild(shadow)
         addChild(sprite)
-
+        artAnimator = attachCharacterArt(sprite, asset: "chr_runner", replacing: shadow, shadowSize: CGSize(width: 58, height: 17))
     }
 
     required init?(coder aDecoder: NSCoder) { fatalError("init(coder:) not used") }
 
     func animateWalk(dt: TimeInterval, velocity: CGVector) {
+        if let artAnimator {
+            artAnimator.update(velocity: velocity)
+            // The tray is 19 pt in front of the body and 44 pt up; it mirrors with the facing.
+            let side: CGFloat = sprite.xScale < 0 ? -1 : 1
+            for (index, meal) in meals.enumerated() {
+                meal.visual.position = CGPoint(x: 19 * side, y: 46 + CGFloat(index) * 11)
+            }
+            return
+        }
         let moving = hypot(velocity.dx, velocity.dy) > 5
         if moving {
             walkPhase += CGFloat(dt) * 13
@@ -847,6 +859,9 @@ final class RunnerWorkerNode: SKNode {
 /// The chief's job shrinks to keeping the counter piled high.
 final class ServerWorkerNode: SKNode {
     private let sprite: SKSpriteNode
+    /// A15 (art-drop-05): `chr_server` idle loop and serve one-shot.
+    private var artAnimator: SpriteAnimator?
+    var usesArt: Bool { artAnimator != nil }
 
     override init() {
         sprite = ArtCatalog.sprite(ArtSpec.stillFrame("chr_server"), fallback: "worker")
@@ -859,6 +874,11 @@ final class ServerWorkerNode: SKNode {
         addChild(shadow)
         addChild(sprite)
 
+        artAnimator = attachCharacterArt(sprite, asset: "chr_server", replacing: shadow, shadowSize: CGSize(width: 58, height: 17))
+        if let artAnimator {
+            artAnimator.playLoop("idle")
+            return
+        }
         sprite.run(SKAction.repeatForever(SKAction.sequence([
             SKAction.moveBy(x: 0, y: 3, duration: 0.7),
             SKAction.moveBy(x: 0, y: -3, duration: 0.7)
@@ -868,6 +888,10 @@ final class ServerWorkerNode: SKNode {
     required init?(coder aDecoder: NSCoder) { fatalError("init(coder:) not used") }
 
     func serveBounce() {
+        if let artAnimator {
+            artAnimator.playOnce("serve") { [weak artAnimator] in artAnimator?.playLoop("idle") }
+            return
+        }
         run(SKAction.sequence([
             SKAction.scale(to: 1.10, duration: 0.08),
             SKAction.scale(to: 1.0, duration: 0.12)
@@ -882,6 +906,9 @@ final class HunterWorkerNode: SKNode {
     private let body = SKNode()
     private let spear = SKNode()
     private var walkPhase: CGFloat = 0
+    /// A15 (art-drop-05): `chr_hunter` idle/walk/attack; B's spear replaces the drawn one.
+    private var artAnimator: SpriteAnimator?
+    var usesArt: Bool { artAnimator != nil }
 
     override init() {
         sprite = ArtCatalog.sprite(ArtSpec.stillFrame("chr_hunter"), fallback: "worker")
@@ -895,13 +922,22 @@ final class HunterWorkerNode: SKNode {
         body.addChild(sprite)
         buildSpear()
         addChild(body)
-
+        artAnimator = attachCharacterArt(sprite, asset: "chr_hunter", replacing: shadow, shadowSize: CGSize(width: 58, height: 17))
+        spear.isHidden = artAnimator != nil
     }
 
     required init?(coder aDecoder: NSCoder) { fatalError("init(coder:) not used") }
 
     func animateWalk(dt: TimeInterval, velocity: CGVector) {
         let moving = hypot(velocity.dx, velocity.dy) > 4
+        if let artAnimator {
+            // body.xScale mirrors (the attack lunge reads it); the animator picks fr/bk.
+            if moving, abs(velocity.dx) > 5 { body.xScale = velocity.dx < 0 ? -1 : 1 }
+            if !artAnimator.isPlayingOneShot {
+                artAnimator.update(velocity: CGVector(dx: abs(velocity.dx), dy: velocity.dy))
+            }
+            return
+        }
         if moving {
             walkPhase += CGFloat(dt) * 13
             sprite.position = CGPoint(x: 0, y: abs(sin(walkPhase)) * 5)
@@ -912,6 +948,7 @@ final class HunterWorkerNode: SKNode {
     }
 
     func attack() {
+        artAnimator?.playOnce("attack")
         spear.removeAllActions()
         spear.zRotation = 0.62
         let lunge = SKAction.rotate(toAngle: -0.92, duration: 0.10)
@@ -948,6 +985,29 @@ final class HunterWorkerNode: SKNode {
         spear.zPosition = 4
         body.addChild(spear)
     }
+}
+
+// MARK: - Worker art (A15, art-drop-05)
+
+/// Switches a legacy worker sprite to B's spec-scale character art: the
+/// 128-pt cell and 0.16 anchor, an animator, and the blob shadow in place of
+/// the procedural ellipse. Returns nil (and changes nothing) without the art.
+@MainActor
+func attachCharacterArt(_ sprite: SKSpriteNode, asset: String, replacing shadow: SKNode,
+                        shadowSize: CGSize) -> SpriteAnimator? {
+    let animator = SpriteAnimator(sprite: sprite, asset: asset)
+    guard animator.isAvailable,
+          ArtCatalog.applySpecGeometry(sprite, id: ArtSpec.stillFrame(asset), category: .character) else { return nil }
+    sprite.removeAllActions()
+    sprite.position = .zero
+    if let parent = shadow.parent {
+        let blob = CharacterGroundShadow(size: shadowSize, strength: 0.9)
+        blob.position = CGPoint(x: 0, y: -4)
+        parent.insertChild(blob, at: 0)
+        shadow.isHidden = true
+    }
+    animator.playLoop("idle")
+    return animator
 }
 
 // MARK: - Art ids (A2)

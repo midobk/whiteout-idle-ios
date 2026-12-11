@@ -177,7 +177,7 @@ final class BearNode: SKNode {
     static let artFootY: CGFloat = -32
     /// How long the scene should let the death frames play before fading.
     var deathAnimationDuration: TimeInterval {
-        guard artAnimator != nil, let die = ArtSpec.entries["enm_bear"]?.anim("die") else { return 0 }
+        guard artAnimator != nil, let die = ArtSpec.entries[artAsset]?.anim("die") else { return 0 }
         return die.duration
     }
 
@@ -254,7 +254,11 @@ final class BearNode: SKNode {
         return face
     }
 
-    init(maxHitPoints: Int = Tuning.bearHP) {
+    /// A15 (art-drop-05): expedition guards use `enm_bear_storm` when it ships.
+    let artAsset: String
+
+    init(maxHitPoints: Int = Tuning.bearHP, asset: String = "enm_bear") {
+        artAsset = ArtCatalog.has(ArtSpec.stillFrame(asset)) ? asset : "enm_bear"
         self.maxHitPoints = max(1, maxHitPoints)
         self.hitPoints = max(1, maxHitPoints)
         groundShadow = CharacterGroundShadow(size: CGSize(width: 138, height: 32), strength: 1)
@@ -318,16 +322,16 @@ final class BearNode: SKNode {
             gaitPaws.append(paw)
         }
 
-        let bearSprite = ArtCatalog.sprite(ArtSpec.stillFrame("enm_bear"), fallback: "polar_bear")
+        let bearSprite = ArtCatalog.sprite(ArtSpec.stillFrame(artAsset), fallback: "polar_bear")
         bearSprite.size = CGSize(width: 196, height: 196)
         bearSprite.anchorPoint = CGPoint(x: 0.5, y: 0.44)
         bearSprite.zPosition = 2
         bearSprite.texture?.filteringMode = .linear
         impactGroup.addChild(bearSprite)
-        if ArtCatalog.applySpecGeometry(bearSprite, id: ArtSpec.stillFrame("enm_bear"), category: .enemy) {
+        if ArtCatalog.applySpecGeometry(bearSprite, id: ArtSpec.stillFrame(artAsset), category: .enemy) {
             bearSprite.position = CGPoint(x: 0, y: Self.artFootY)
             gaitPaws.forEach { $0.isHidden = true }
-            let animator = SpriteAnimator(sprite: bearSprite, asset: "enm_bear")
+            let animator = SpriteAnimator(sprite: bearSprite, asset: artAsset)
             artAnimator = animator.isAvailable ? animator : nil
         }
 
@@ -878,10 +882,19 @@ final class VillagerNode: SKNode {
     private var artAnimator: SpriteAnimator?
     private var coldTint: CGFloat = 0.55
 
+    let artAsset: String
+
+    /// A15 (art-drop-05): half the villagers wear B's hooded brown coat.
+    private static func pickVillagerAsset() -> String {
+        ArtCatalog.has(ArtSpec.stillFrame("chr_villager_b")) && Bool.random() ? "chr_villager_b" : "chr_villager_a"
+    }
+
     override init() {
+        let villagerAsset = Self.pickVillagerAsset()
+        artAsset = villagerAsset
         // Keep the clean transparent worker art as a single base pose. All
         // queueing, shivering, and walking motion is generated below.
-        sprite = ArtCatalog.sprite(ArtSpec.stillFrame("chr_villager_a"), fallback: "worker")
+        sprite = ArtCatalog.sprite(ArtSpec.stillFrame(villagerAsset), fallback: "worker")
         sprite.size = CGSize(width: 82, height: 82)
         sprite.anchorPoint = CGPoint(x: 0.5, y: 0.2)
         sprite.texture?.filteringMode = .linear
@@ -910,8 +923,8 @@ final class VillagerNode: SKNode {
         bubble.alpha = 0
         addChild(bubble)
 
-        if ArtCatalog.applySpecGeometry(sprite, id: ArtSpec.stillFrame("chr_villager_a"), category: .character) {
-            let animator = SpriteAnimator(sprite: sprite, asset: "chr_villager_a")
+        if ArtCatalog.applySpecGeometry(sprite, id: ArtSpec.stillFrame(villagerAsset), category: .character) {
+            let animator = SpriteAnimator(sprite: sprite, asset: villagerAsset)
             artAnimator = animator.isAvailable ? animator : nil
         }
         if let artAnimator {

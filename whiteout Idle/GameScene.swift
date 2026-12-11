@@ -2378,7 +2378,7 @@ final class GameScene: SKScene {
         //    as the region's dedicated protectors.
         for placement in layout.guards {
             if run.defeatedGuardIDs.contains(placement.id) { continue }
-            let bear = BearNode(maxHitPoints: economy.expeditionGuardMaxHealth)
+            let bear = BearNode(maxHitPoints: economy.expeditionGuardMaxHealth, asset: "enm_bear_storm")
             bear.setScale(min(1.1, 0.92 + CGFloat(run.chapter - 1) * 0.035))
             bear.position = placement.position
             bear.setFacing(placement.facing)
