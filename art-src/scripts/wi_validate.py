@@ -28,7 +28,7 @@ APP_ICON = {
 }
 
 
-def check_png(path, size, opaque_border=True, mode='RGBA', budget=None):
+def check_png(path, size, opaque_border=True, mode='RGBA', budget=None, sole_anchor=None):
     if budget and path.stat().st_size > budget:
         raise ValueError(f'exceeds {budget:,}-byte frame budget')
     with path.open('rb') as stream:
@@ -50,12 +50,16 @@ def check_png(path, size, opaque_border=True, mode='RGBA', budget=None):
             alpha = image.getchannel('A')
             if not alpha.getbbox():
                 raise ValueError('all pixels are transparent')
-            if opaque_border:
+            if opaque_border or sole_anchor is not None:
                 opaque = alpha.point([0] * 255 + [255]).getbbox()
                 if opaque:
                     x0, y0, x1, y1 = opaque
-                    if x0 < 2 or y0 < 2 or x1 > size[0] - 2 or y1 > size[1] - 2:
+                    if opaque_border and (x0 < 2 or y0 < 2 or x1 > size[0] - 2 or y1 > size[1] - 2):
                         raise ValueError('opaque pixel within 2 px of an edge')
+                if sole_anchor is not None:
+                    target = round(size[1] * sole_anchor)
+                    if not opaque or abs(size[1] - opaque[3] - target) > 1:
+                        raise ValueError(f'opaque sole must be {target} ± 1 px above the cell bottom')
 
 
 def check_audio(path, ffprobe):
@@ -160,7 +164,9 @@ def validate(art=ART, source=SOURCE, ffprobe='ffprobe'):
                         file = directory / (f'{name}@{scale}x.png' if scale > 1 else f'{name}.png')
                         size = (geometry.width * scale, geometry.height * scale)
                         nine_slice = name.endswith('_9') or name == 'ui_banner_region'
-                        check_png(file, size, not (geometry.single or nine_slice), budget=250_000 if scale == 3 else None)
+                        check_png(file, size, not (geometry.single or nine_slice),
+                                  budget=250_000 if scale == 3 else None,
+                                  sole_anchor=geometry.anchor if asset_id == 'chr_chief' else None)
                     pngs = {item.name for item in directory.iterdir() if item.suffix.lower() == '.png'}
                     references = {image['filename'] for image in metadata['images'] if 'filename' in image}
                     if pngs != references:

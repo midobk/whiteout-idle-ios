@@ -63,6 +63,35 @@ def fit_frame(image):
     raise ValueError(f'frame exceeds the {FRAME_BUDGET:,}-byte PNG budget after color optimization')
 
 
+def anchor_soles(image, anchor):
+    alpha = image.getchannel('A')
+    opaque_only = [0] * 255 + [255]
+    opaque = alpha.point(opaque_only).getbbox()
+    if opaque is None:
+        raise ValueError('sole alignment requires an opaque silhouette')
+    _, top, _, bottom = alpha.getbbox()
+    size_2x = (image.width * 2 // 3, image.height * 2 // 3)
+    target_3x = round(image.height * anchor)
+    target_2x = round(size_2x[1] * anchor)
+    for target in (target_3x, target_3x - 1, target_3x + 1):
+        offset = image.height - target - opaque[3]
+        if top + offset < 0 or bottom + offset > image.height:
+            continue
+        if opaque[1] + offset < 2 or target < 2:
+            continue
+        aligned_alpha = Image.new('L', image.size)
+        aligned_alpha.paste(alpha, (0, offset))
+        scaled = aligned_alpha.resize(size_2x, Image.Resampling.LANCZOS)
+        opaque_2x = scaled.point(opaque_only).getbbox()
+        if opaque_2x:
+            bottom_2x = size_2x[1] - opaque_2x[3]
+            if opaque_2x[1] >= 2 and bottom_2x >= 2 and abs(bottom_2x - target_2x) <= 1:
+                aligned = Image.new('RGBA', image.size)
+                aligned.paste(image, (0, offset))
+                return aligned
+    raise ValueError('sole alignment cannot meet both anchor tolerances and clipping guards')
+
+
 def export(args):
     rows = manifest()
     row = next((row.copy() for row in rows if row['id'] == args.id), {})
@@ -79,6 +108,8 @@ def export(args):
     if cell is None and 'cell_w' in row:
         cell = (int(row['cell_w']), int(row['cell_h']))
     geometry = profile(row['category'], cell)
+    if args.anchor_soles and row['category'] != 'character':
+        raise ValueError('--anchor-soles is only supported for character sprites')
     row.update(id=args.id, cell_w=geometry.width, cell_h=geometry.height, anchor_x=.5, anchor_y=geometry.anchor)
     if row['anims'] and not row['atlas']:
         raise ValueError('animated assets require a sprite atlas')
@@ -92,7 +123,7 @@ def export(args):
         with Image.open(path) as image:
             if image.mode != 'RGBA' or image.size != size:
                 raise ValueError(f'{path}: expected RGBA at {size}')
-            inputs.append((name, image.copy()))
+            inputs.append((name, anchor_soles(image, geometry.anchor) if args.anchor_soles else image.copy()))
     if row['atlas']:
         write_json(base / 'Contents.json', INFO)
     for name, image in inputs:
@@ -126,6 +157,7 @@ def main():
     parser.add_argument('--atlas')
     parser.add_argument('--dirs')
     parser.add_argument('--anims', help='name:frames:fps[:impact], separated by semicolons')
+    parser.add_argument('--anchor-soles', action='store_true', help='Align each character frame’s opaque sole to the anchor')
     parser.add_argument('--replaces')
     parser.add_argument('--priority', choices=('P0', 'P1', 'P2'))
     parser.add_argument('--status', choices=('wip', 'pilot', 'final'))
