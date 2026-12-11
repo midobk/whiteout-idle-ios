@@ -12,6 +12,16 @@ import UIKit
 class AppDelegate: UIResponder, UIApplicationDelegate {
 
     var window: UIWindow?
+    private var snapshotTimer: Timer?
+
+    /// A5: write the live save, then snapshot it to the vault.
+    static func persistAndSnapshot(reason: String) {
+        Economy.shared.persistNow()
+        let snap = SaveVault.shared.snapshot()
+        #if DEBUG
+        print("WI_SAVE \(reason) money=\(Economy.shared.money) sequence=\(snap?.sequence ?? -1)")
+        #endif
+    }
 
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
@@ -19,6 +29,17 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // A1: must run before anything touches Economy.shared.
         DebugHarness.shared.applyAtLaunch()
         #endif
+        // A5: restore from a snapshot only if the live save is missing or
+        // invalid, before anything touches Economy.shared.
+        SaveVault.shared.restoreIfNeeded()
+        Economy.shared.onPadCompleted = { SaveVault.shared.snapshot() }
+        #if DEBUG
+        print("WI_SAVE launch money=\(Economy.shared.money) step=\(Economy.shared.step) "
+              + "fstep=\(Economy.shared.frontierStep) slots=\(SaveVault.shared.readSlots().count)")
+        #endif
+        snapshotTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in
+            MainActor.assumeIsolated { Self.persistAndSnapshot(reason: "timer") }
+        }
 
         // Bootstrap Google Mobile Ads. This must run on the main thread and
         // BEFORE any `RewardedAd.load(...)` call. The completion handler
@@ -65,6 +86,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // duplicate posts (the controller's `cancelRush` is a no-op when
         // the state is already `.inactive` or `.cooldown`).
         NotificationCenter.default.post(name: .bearRushAppBackgrounded, object: nil)
+        // A5 step 4: explicit save on background, plus a vault snapshot.
+        Self.persistAndSnapshot(reason: "background")
     }
 
     func applicationWillEnterForeground(_ application: UIApplication) {

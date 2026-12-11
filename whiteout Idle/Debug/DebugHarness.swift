@@ -17,6 +17,7 @@
 //    -expedition 1     enter the unlocked expedition right after launch.
 //    -artDebug 1       magenta cross on chief/building node origins (A15 feet check).
 //    -returnToCamp 1   leave the expedition through the arch's own return path.
+//    -corruptSave 1    simulator only: break arcade.money/arcade.step before the A5 restore check.
 //    -snapshot N       from N s, render the scene 5x (3 s apart) to Documents/wi_snapshot_K.png (device evidence).
 //
 //  Telemetry: one `WI_TELEMETRY ...` stdout line every 5 real seconds,
@@ -40,6 +41,7 @@ nonisolated struct DebugLaunchOptions: Equatable {
     var artDebug = false
     var returnToCamp = false
     var snapshotAfter: Double = 0
+    var corruptSave = false
 
     static let maxTimeScale = 8
     static let maxStartChapter = 60
@@ -60,6 +62,7 @@ nonisolated struct DebugLaunchOptions: Equatable {
         options.expedition = flag("-expedition")
         options.artDebug = flag("-artDebug")
         options.returnToCamp = flag("-returnToCamp")
+        options.corruptSave = flag("-corruptSave")
         if let raw = value("-snapshot"), let secs = Double(raw), secs.isFinite, secs > 0 {
             options.snapshotAfter = min(secs, 600)
         }
@@ -134,11 +137,24 @@ final class DebugHarness {
                 let defaults = UserDefaults.standard
                 let keys = defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix("arcade.") }
                 keys.forEach { defaults.removeObject(forKey: $0) }
-                print("WI_HARNESS resetSave removed=\(keys.count)")
+                SaveVault.shared.debugRemoveAllSlots()
+                print("WI_HARNESS resetSave removed=\(keys.count) vault=cleared")
             } else {
                 print("WI_HARNESS resetSave REFUSED on device (would delete the owner's save)")
             }
         }
+        if o.corruptSave {
+            if isSimulator {
+                let defaults = UserDefaults.standard
+                defaults.set("corrupt", forKey: SaveVault.moneyKey)
+                defaults.removeObject(forKey: SaveVault.stepKey)
+                print("WI_HARNESS corruptSave money=garbage step=removed slots=\(SaveVault.shared.readSlots().count)")
+            } else {
+                print("WI_HARNESS corruptSave REFUSED on device (would damage the owner's save)")
+            }
+        }
+        // A5: restore before startChapter (or anything else) reads Economy.shared.
+        SaveVault.shared.restoreIfNeeded()
         if let chapter = o.startChapter {
             if isSimulator {
                 let pads = Economy.shared.debugAdvance(toChapter: chapter)

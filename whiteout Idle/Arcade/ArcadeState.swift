@@ -663,6 +663,13 @@ final class Economy {
     /// begins. Everything before it replays with the exact v2 mapping.
     private(set) var serviceScheduleStartIndex: Int
     private var lastActiveAt: Date
+    /// How far the clock was behind the last save at the most recent offline
+    /// claim (0 when it was not). Diagnostics and tests only.
+    private(set) var lastClockRollbackSeconds: TimeInterval = 0
+    /// Offline earnings stop accruing after this long away (A5 forward-jump cap).
+    static let offlineCapSeconds: TimeInterval = 8 * 60 * 60
+    /// Called after a pad completes and the save is written (SaveVault trigger).
+    var onPadCompleted: (() -> Void)?
     private var completedFrontierLevels: [FrontierProject: Int]
     private(set) var trialBearHunts: Int
     private(set) var trialMealsServed: Int
@@ -991,6 +998,12 @@ final class Economy {
             createNewExpeditionRunFromCurrentChapter(price: completedStep.price)
         }
         save()
+        onPadCompleted?()
+    }
+
+    /// Writes every key now (app backgrounding, SaveVault timer).
+    func persistNow() {
+        save()
     }
 
     /// Build and store a brand-new expedition run for the chapter the
@@ -1039,12 +1052,28 @@ final class Economy {
     /// Only lumber automation earns while away. Hunting, cooking, serving,
     /// and project spending remain active-play decisions. The small capped
     /// rate makes a next-day return helpful without skipping a Frontier tier.
-    func claimOfflineLumberCash() -> Int {
-        let now = Date()
+    ///
+    /// Clock guard (A5): if the device clock is behind the last save
+    /// (`now < lastActive`) the player gets 0 offline credit and the horn
+    /// cooldown keeps the time it had left at the last save instead of
+    /// counting from the rolled-back clock. Forward jumps are capped at the
+    /// offline cap.
+    func claimOfflineLumberCash(now: Date = Date()) -> Int {
         let secondsAway = now.timeIntervalSince(lastActiveAt)
         defer { save() }
+        if secondsAway < 0 {
+            if let cooldownEnd = hornCooldownEndTime {
+                let remainingAtSave = max(0, cooldownEnd - lastActiveAt.timeIntervalSince1970)
+                hornCooldownEndTime = now.timeIntervalSince1970
+                    + min(BearRushTuning.cooldownSeconds, remainingAtSave)
+            }
+            lastClockRollbackSeconds = -secondsAway
+            Analytics.shared.track(event: "clock_rollback",
+                                   properties: ["seconds": "\(Int(-secondsAway))"])
+            return 0
+        }
         guard secondsAway >= 90, lumberjackCount > 0 else { return 0 }
-        let cappedMinutes = min(secondsAway, 8 * 60 * 60) / 60
+        let cappedMinutes = min(secondsAway, Self.offlineCapSeconds) / 60
         let ratePerMinute = Double(lumberjackCount * workerPlankValue) * 0.35
         let reward = Int(cappedMinutes * ratePerMinute)
         guard reward > 0 else { return 0 }

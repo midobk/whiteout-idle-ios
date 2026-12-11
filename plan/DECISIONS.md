@@ -52,3 +52,11 @@ Why: the first A4 tail (×1.5 per chapter after Ch12) would have priced the owne
 Also: `WI_TELEMETRY money=` printed with `%d` (32 bits) and showed negative values above 2³¹. It now uses `%ld`. Game money was never affected.
 Alternatives: keep the old prices for chapters past 12 (the late game stays trivially fast); revert A4 (fails every A4 target).
 Revisit if: the owner prefers their late save to stay fast. A one-line flag can keep the legacy curve past a chapter, or a later prestige reset (VISION v1.1) can absorb it.
+
+### D-009 (2026-12-11, A) Save vault: restore only a broken save, keep the purchase state out of it
+- **What triggers a restore.** `SaveVault` restores a snapshot only when the live `arcade.money` / `arcade.step` are missing, aren't integers, or are out of range. A valid live save is never replaced, even by a newer snapshot. On the owner's iPhone save, the first A5 launch only adds snapshot files; it changes no keys.
+- **Which keys are copied.** The vault snapshots every `arcade.*` key except `arcade.iap.*`. Purchase state comes from StoreKit (A13), never from a file the player can edit.
+- **Rollback guard.** If the clock is behind the last save, offline credit is 0. The horn cooldown is re-anchored to the time it had left at the last save (at most 90 s), so a rollback can't shorten the cooldown or freeze it for the length of the rollback.
+- **Forward jumps.** These use the existing 8 h cap (`Economy.offlineCapSeconds`). The 16 h VIP cap comes with the VIP entitlement in A12/A13, because no entitlement exists yet.
+- **DEBUG harness.** `-resetSave` on the simulator also clears the vault, otherwise the next launch would restore the save it just reset. `-corruptSave 1` (simulator only, refused on device) is the fixture for testing the restore.
+Alternatives: restore whenever a newer snapshot exists (this risks rolling back live progress); also snapshot into the iCloud key-value store (needs an entitlement and owner sign-off; v1.1).
