@@ -4831,6 +4831,9 @@ extension GameScene {
         return harness.timeScale
     }
 
+    /// Telemetry: the chief's position (A4 autoplay stall diagnosis).
+    var chiefDebugPosition: CGPoint { chief.position }
+
     /// `-artDebug 1`: a magenta cross at each chief/building node origin, the
     /// point B's feet/base anchor must sit on (ASSET_SPEC in-game check).
     private func debugAttachArtCrosses() {

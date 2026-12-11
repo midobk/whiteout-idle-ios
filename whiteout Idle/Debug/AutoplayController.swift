@@ -68,7 +68,7 @@ nonisolated final class AutoplayController {
     var goalSummary: String {
         let parts = goalSeconds.sorted { $0.value > $1.value }
             .map { "\($0.key):\(Int($0.value.rounded()))" }
-        return (parts + ["side:\(Int(sidestepSeconds.rounded()))"]).joined(separator: ",")
+        return (parts + ["side:\(Int(sidestepSeconds.rounded()))", "now:\(goal)"]).joined(separator: ",")
     }
     private var stuckClock: TimeInterval = 0
     private var stuckAnchor: CGPoint = .zero
@@ -163,7 +163,11 @@ nonisolated final class AutoplayController {
         // bear bounties, which is how a player buys their way out.
         if hasRoom || w.hasRawFood, w.chiefHealthFraction > 0.4, !w.hasPlank,
            let bear = nearest(w.bears, to: w.chief) {
-            return (.hunt, bear, 60)
+            // The chief only strikes from y ≤ campRect.minY − 30, and bears
+            // are clamped to that line; aim just below the bear so stopping
+            // short near the fence never parks the chief above it (A4 stall).
+            let strikeY = w.campRect.width > 0 ? min(bear.y - 30, w.campRect.minY - 60) : bear.y - 30
+            return (.hunt, CGPoint(x: bear.x, y: strikeY), 24)
         }
         if hasRoom, let tree = nearest(w.trees, to: w.chief) {
             return (.chop, tree, 52)
@@ -185,17 +189,14 @@ nonisolated final class AutoplayController {
         let chiefInside = rect.insetBy(dx: -6, dy: -6).contains(chief)
         let targetInside = campSide ? rect.insetBy(dx: -40, dy: -40).contains(target) : rect.contains(target)
         guard chiefInside != targetInside else { return target }
-        // Cross on the side of the gate away from a bear standing in it: bears
-        // stop at the fence line, and the chief can only strike from outside.
-        let gateX: CGFloat = {
-            guard let bear = nearest(w.bears, to: CGPoint(x: 0, y: rect.minY)),
-                  abs(bear.x) < w.gateHalfWidth + 40, abs(bear.y - rect.minY) < 140 else { return 0 }
-            return (w.gateHalfWidth - 30) * (bear.x >= 0 ? -1 : 1)
-        }()
+        // Bears never block the chief (no chief-bear collision) and they
+        // track the chief's x along the fence, so a side-switching gate
+        // oscillated; always cross at the centre.
+        let gateX: CGFloat = 0
         let lane = w.gateHalfWidth * 0.55
         let inside = CGPoint(x: gateX, y: rect.minY + 50)
         let outside = CGPoint(x: gateX, y: rect.minY - 50)
-        let inLane = abs(chief.x - gateX) < (gateX == 0 ? lane : 26)
+        let inLane = abs(chief.x - gateX) < lane
         if chiefInside {
             return inLane && chief.y < rect.minY + 70 ? outside : inside
         }

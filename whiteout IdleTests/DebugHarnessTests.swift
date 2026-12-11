@@ -128,15 +128,14 @@ final class DebugHarnessTests: XCTestCase {
         XCTAssertEqual(target, w.tablePos)
     }
 
-    /// Regression (A4 real-time run): a bear parked in the gate opening must
-    /// not pin the chief behind it; cross on the far side of the gate.
-    func test_waypoint_avoidsBearInGate() {
+    /// A bear in the gate must not change the crossing point: bears track
+    /// the chief's x along the fence, so switching sides oscillated (A4).
+    func test_waypoint_gateCrossingIgnoresBears() {
         var w = campWorld()
         let rect = w.campRect
         w.bears = [CGPoint(x: 10, y: rect.minY - 40)]
         let p = AutoplayController.waypoint(from: CGPoint(x: -300, y: 100), to: w.bears[0], world: w)
-        XCTAssertEqual(p.y, rect.minY + 50)
-        XCTAssertLessThan(p.x, -40)
+        XCTAssertEqual(p, CGPoint(x: 0, y: rect.minY + 50))
     }
 
     func test_choose_foodChainOrder() {
@@ -162,6 +161,21 @@ final class DebugHarnessTests: XCTestCase {
         XCTAssertEqual(AutoplayController.choose(w, allowSpending: true).0, .hunt)
         w.fireHasFreeSlot = true
         XCTAssertEqual(AutoplayController.choose(w, allowSpending: true).0, .cook)
+    }
+
+    /// Regression (A4 real-time run): a bear clamped to the fence line must be
+    /// approached from below the strike line (campRect.minY − 30), not stopped
+    /// 60 pt short of it while still above the line.
+    func test_choose_huntAimsBelowStrikeLine() {
+        var w = campWorld()
+        let strikeLine = w.campRect.minY - 30
+        w.chief = CGPoint(x: 130, y: w.campRect.minY - 15)
+        w.bears = [CGPoint(x: 100, y: strikeLine)]
+        let (goal, target, arrive) = AutoplayController.choose(w, allowSpending: true)
+        XCTAssertEqual(goal, .hunt)
+        let aim = try! XCTUnwrap(target)
+        XCTAssertLessThanOrEqual(aim.y + arrive, strikeLine, "arriving anywhere in the radius is on the strike side")
+        XCTAssertLessThan(hypot(aim.x - 100, aim.y - strikeLine), 100, "still inside the 100 pt attack range")
     }
 
     func test_choose_huntsOnlyWhenHealthy() {

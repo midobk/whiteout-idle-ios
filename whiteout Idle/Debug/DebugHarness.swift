@@ -180,6 +180,7 @@ final class DebugHarness {
         let auto = incomeEvents.filter { $0.source.isAutomated }.reduce(0) { $0 + $1.amount }
         let t = currentTime - (firstRealTime ?? currentTime)
 
+        let chiefPos = (scene as? GameScene)?.chiefDebugPosition ?? .zero
         print(String(format: "WI_TELEMETRY t=%.0f fps=%.1f nodes=%d money=%ld ipm_chief=%.0f ipm_auto=%.0f "
                      + "step=%d chapter=%d mem_mb=%.0f fstep=%d gt=%.0f ts=%d mode=%@",
                      t, fps, Self.nodeCount(scene), economy.money, Double(chief) / span,
@@ -187,7 +188,8 @@ final class DebugHarness {
                      Self.memoryFootprintMB(), economy.frontierStep, gameTime, timeScale, mode)
               + " src=" + Self.sourceBreakdown(incomeEvents.map { ($0.amount, $0.source) }, minutes: span)
               + (autoplay.map { " ap=" + $0.goalSummary } ?? "")
-              + " pad=\(economy.currentStep?.price ?? 0)/\(economy.paidIntoCurrentPad)")
+              + " pad=\(economy.currentStep?.price ?? 0)/\(economy.paidIntoCurrentPad)"
+              + " chief=\(Int(chiefPos.x)),\(Int(chiefPos.y))")
     }
 
     /// Per-source income per minute: `pl` planks, `bo` bounties, `me` meals the chief served, `sm` meals a hired server sold,
