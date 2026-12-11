@@ -55,7 +55,9 @@ Simulator: WI-iPhone (iPhone 17 Pro Max, iOS 26.3). Unit tests live in `whiteout
 | 27 | Repeated enter/return creates no duplicate camera, chief, trees, helpers, … | OPEN | Needs node-count telemetry across several round trips |
 
 ## Device (A3 step 4)
-- Force-quit mid-expedition on the iPhone 14: **BLOCKED**. The device has been unavailable since about 20:01 on 2026-12-10 (OWNER_REQUESTS).
+- Force-quit mid-expedition on the iPhone 14 (owner save, Ch57, no reset or autoplay): **PASS**. `-expedition 1` → `mode=expedition` → force-quit relaunch with no args → `mode=expedition` for 30 s, money unchanged (99,093,214,508). Then `-returnToCamp 1` (phase `active`, no claim) → relaunch → `mode=camp`, Ch57, fstep 639. 0 crash markers in all runs.
+- Not covered on device: caches, guards and the return reward. They would spend the owner's run, so they stay on the simulator evidence (#10, #21).
+- Open device observation: 2 of 4 device entries went back to camp within about 5-15 s with no input from the harness and no reward. Not reproduced on the simulator (Ch4 and Ch57, 35 s idle each) or in the later device runs. Cause unknown (possibly a touch on the phone). The `WI_MODE return` log now records each return for the next occurrence.
 
 ## Found while walking the checklist
 - Autoplay could not leave a restored, secured expedition: it stalled beside the arch's post. Fixed in the harness (approach: up, then across, then down). Gameplay itself was fine.

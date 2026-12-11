@@ -2,13 +2,17 @@
 
 ## Current
 - Branch: `feature/systems` (cut from `main` @ 2c30a07 after A0)
-- Current task: A4 Economy simulator and balance pass. Part 1 committed: model, tests, tuning, BALANCE.md. Open: the `-timeScale 1` core-camp check.
-- A3: **open**. Done: Economy(defaults:) and 24 persistence tests. M3 §11 is 10 PASS, 3 CODE, 14 OPEN; see `plan/M3_STATUS.md`. The device force-quit step is blocked. A will come back to the OPEN visual items.
-- Next: A5 Save-data safety (includes the open money-across-kill question from M3_STATUS)
-- Blockers: none. iPhone 14 reconnected (CoreDevice: available (paired)); A3 device check queued after the simulator run.
-- B pilot (`art-drop-00` @ aef4c1a): tagged; merge and check in progress. Verdict pending device evidence.
+- Current task: A4. Part 2 done: decaying endless tail (D-008), checked against the owner's Ch57 iPhone save. Open: the `-timeScale 1` core-camp check. Two real-time runs stalled on autoplay bugs: the counter route was fixed, and a bear parked in the gate is still open (see Known issues).
+- A3: device force-quit check **PASS** (M3_STATUS, Device). M3 §11 is 10 PASS, 4 CODE, 13 OPEN (visual items).
+- A15 pilot (`art-drop-00` @ aef4c1a): merged (7850a5e). Validator passes. Verdict **CHANGES** in ART_FEEDBACK: chief soles 52 px @3x below the anchor; door 231 px vs chief 312 px. Waiting for `art-drop-00b`.
+- Next: finish A4 (autoplay gate fix, then the real-time run), then A5 Save-data safety.
+- Blockers: none. The iPhone is intermittent: it was available, then unavailable for a few minutes, then available again.
 
-## Last green verification (A4 part 1, 2026-12-10)
+## Last green verification (A4 part 2 + A15 pilot, 2026-12-10)
+- VC-1: BUILD SUCCEEDED (simulator + generic iOS device), 0 compiler warnings. VC-2: see commit body.
+- VC-4 (iPhone 14, owner save Ch57, no reset/autoplay): install in place OK, 0 crash markers, about 60 fps, `WI_ART` shows all pilot frames loading.
+
+## A4 part 1 verification (2026-12-10)
 - VC-1: BUILD SUCCEEDED, 0 compiler warnings. VC-2: TEST SUCCEEDED, **113 tests**, 0 failures (9 EconomyBalanceTests).
 
 ## A3 part 2 verification (2026-12-10)
@@ -36,7 +40,9 @@
 | Launch time | not instrumented yet; A1 adds a `WI_LAUNCH first_frame_ms=` line |
 | Packages | GoogleMobileAds 12.14.0, GoogleUserMessagingPlatform 3.1.0 |
 
-## Known issues found during A0
+## Known issues
+- Autoplay (DEBUG harness only): when a bear waits in the camp gate, the chief can stall against the gate post (the bear tracks the chief's x along the fence line). Blocks the `-timeScale 1` core-camp run for A4. The tend-counter and counter-route stalls are fixed and covered by tests.
+- Device: 2 of 4 `-expedition 1` entries on the owner's save went back to camp within about 5-15 s with no reward (M3_STATUS, Device). found during A0
 - Device log repeats `SKAction: Error loading sound resource: "delivery.wav"` / `"crackle.wav"` although the WAVs are in the built .app. Not seen in the simulator. Owner for fix: A7 (AudioDirector via AVAudioPlayer).
 - Unit test `test_ConsoleAnalyticsTracker_doesNotCrash` crashed the test host (`malloc: pointer being freed was not allocated`) because `ConsoleAnalyticsTracker` was implicitly `@MainActor` (target default isolation) while its doc says `nonisolated`. Fixed in A0 (D-001).
 
