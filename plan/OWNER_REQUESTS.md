@@ -9,3 +9,4 @@ Things only the owner can do (AUTOPILOT_RULES §6). One line each: what, why, wh
 - [ ] 4. Host `docs/privacy` and `docs/support` (GitHub Pages or Vercel free tier); send URLs.
 
 ## Requests
+- 2026-12-10 A0 | A Xcode user-data file is tracked in the public repo since the initial snapshot: `whiteout Idle.xcodeproj/xcuserdata/<your-mac-username>.xcuserdatad/xcschemes/xcschememanagement.plist`. Its path shows your macOS account name. It is not a secret, and git history would keep it anyway. Under your no-deletion override, A has left it in place. Reply "untrack xcuserdata" and A will `git rm --cached` it (local file kept). Nothing is blocked.

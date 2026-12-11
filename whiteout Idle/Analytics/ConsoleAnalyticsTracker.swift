@@ -33,7 +33,7 @@ import Foundation
 /// Logs analytics events to the console. Default `AnalyticsTracking`
 /// implementation; replaceable via `Analytics.shared = ...` in tests
 /// or by a future product-approved real backend.
-final class ConsoleAnalyticsTracker: AnalyticsTracking {
+nonisolated final class ConsoleAnalyticsTracker: AnalyticsTracking {
 
     /// Tracks how many events have been observed in DEBUG builds.
     /// Tests that need to assert "did this tracker see at least one
