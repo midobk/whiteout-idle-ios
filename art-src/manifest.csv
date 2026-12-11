@@ -60,8 +60,15 @@ exp_ridge_snowwall,obstacle,exp_ridge,192,192,0.5,0.12,,,ExpeditionObstacleNode 
 exp_ridge_windrock,obstacle,exp_ridge,192,192,0.5,0.12,,,ExpeditionObstacleNode / BiomePropBuilder shapes,P1,final,art-drop-07,
 exp_trailhead,expedition,exp_common,288,288,0.5,0.08,,,ExpeditionTrailheadNode shapes,P1,final,art-drop-07,
 fx_beacon,fx,fx,256,256,0.5,0.5,,glow:8:10,AuroraBeaconNode glow shapes,P1,final,art-drop-06,Eight aurora glow frames.
+fx_hit,fx,fx,96,96,0.5,0.5,,hit:6:20,spawnRedImpact shapes,P1,final,art-drop-08,
+fx_levelup,fx,fx,192,192,0.5,0.5,,levelup:8:15,Pad-complete burst,P1,final,art-drop-08,
 fx_shadow_blob,fx,fx,64,32,0.5,0.5,,,"CharacterGroundShadow shapes, building_shadow.png",P0,final,art-drop-02,
 fx_smoke_puff,fx,fx,64,64,0.5,0.5,,,smoke_puff.png,P0,final,art-drop-02,
+fx_snowpuff,fx,fx,48,48,0.5,0.5,,,spawnPoof shapes,P1,final,art-drop-08,
+fx_woodchip_a,fx,fx,16,16,0.5,0.5,,,spawnWoodChips shapes,P1,final,art-drop-08,
+fx_woodchip_b,fx,fx,16,16,0.5,0.5,,,spawnWoodChips shapes,P1,final,art-drop-08,
+fx_woodchip_c,fx,fx,16,16,0.5,0.5,,,spawnWoodChips shapes,P1,final,art-drop-08,
+fx_woodchip_d,fx,fx,16,16,0.5,0.5,,,spawnWoodChips shapes,P1,final,art-drop-08,
 gnd_aurora,ground,,1024,1024,0.5,0.5,,,snow_ground_v2.png in buildExpedition (aurora),P1,final,art-drop-07,
 gnd_camp,ground,,1024,1024,0.5,0.5,,,"snow_ground_v2.png, snow_ground.png, snow_tile.png",P0,final,art-drop-02,"Periodic tile, 1024×1024 pixels at single scale."
 gnd_crown,ground,,1024,1024,0.5,0.5,,,snow_ground_v2.png in buildExpedition (crown),P1,final,art-drop-07,
@@ -69,14 +76,38 @@ gnd_frostwood,ground,,1024,1024,0.5,0.5,,,snow_ground_v2.png in buildExpedition 
 gnd_icefall,ground,,1024,1024,0.5,0.5,,,snow_ground_v2.png in buildExpedition (icefall),P1,final,art-drop-07,
 gnd_polarnight,ground,,1024,1024,0.5,0.5,,,snow_ground_v2.png in buildExpedition (polarnight),P1,final,art-drop-07,
 gnd_ridge,ground,,1024,1024,0.5,0.5,,,snow_ground_v2.png in buildExpedition (ridge),P1,final,art-drop-07,
+iap_noads,ui,ui,256,256,0.5,0.5,,,Shop product card,P1,final,art-drop-08,
+iap_starterkit,ui,ui,256,256,0.5,0.5,,,Shop product card,P1,final,art-drop-08,
+iap_timewarp24h,ui,ui,256,256,0.5,0.5,,,Shop product card,P1,final,art-drop-08,
+iap_timewarp4h,ui,ui,256,256,0.5,0.5,,,Shop product card,P1,final,art-drop-08,
+iap_vippass,ui,ui,256,256,0.5,0.5,,,Shop product card,P1,final,art-drop-08,
 ico_ad,ui,ui,64,64,0.5,0.5,,,rewarded ad play glyph,P0,final,art-drop-03,Blender icon with an 88% safe area.
+ico_axe,ui,ui,64,64,0.5,0.5,,,axe glyph,P1,final,art-drop-08,
+ico_backpack,ui,ui,64,64,0.5,0.5,,,backpack glyph,P1,final,art-drop-08,
+ico_bear,ui,ui,64,64,0.5,0.5,,,bear glyph,P1,final,art-drop-08,
+ico_boost,ui,ui,64,64,0.5,0.5,,,boost glyph,P1,final,art-drop-08,
+ico_cache,ui,ui,64,64,0.5,0.5,,,cache glyph,P1,final,art-drop-08,
+ico_calendar,ui,ui,64,64,0.5,0.5,,,calendar glyph,P1,final,art-drop-08,
 ico_cash,ui,ui,64,64,0.5,0.5,,,CashHUD cash mark,P0,final,art-drop-03,Blender icon with an 88% safe area.
+ico_check,ui,ui,64,64,0.5,0.5,,,check glyph,P1,final,art-drop-08,
+ico_fish,ui,ui,64,64,0.5,0.5,,,fish glyph,P1,final,art-drop-08,
 ico_gear,ui,ui,64,64,0.5,0.5,,,settings gear glyph,P0,final,art-drop-03,Blender icon with an 88% safe area.
+ico_horn,ui,ui,64,64,0.5,0.5,,,horn glyph,P1,final,art-drop-08,
 ico_lock,ui,ui,64,64,0.5,0.5,,,BuyPadNode locked mark,P0,final,art-drop-03,Blender icon with an 88% safe area.
 ico_meal,ui,ui,64,64,0.5,0.5,,,meat_cooked.png,P0,final,art-drop-03,Blender icon with an 88% safe area.
 ico_meat,ui,ui,64,64,0.5,0.5,,,meat_raw.png,P0,final,art-drop-03,Blender icon with an 88% safe area.
+ico_noads,ui,ui,64,64,0.5,0.5,,,noads glyph,P1,final,art-drop-08,
+ico_pin,ui,ui,64,64,0.5,0.5,,,pin glyph,P1,final,art-drop-08,
 ico_plank,ui,ui,64,64,0.5,0.5,,,wood_bundle.png,P0,final,art-drop-03,Blender icon with an 88% safe area.
 ico_shop,ui,ui,64,64,0.5,0.5,,,shop entry glyph,P0,final,art-drop-03,Blender icon with an 88% safe area.
+ico_timewarp,ui,ui,64,64,0.5,0.5,,,timewarp glyph,P1,final,art-drop-08,
+ico_vip,ui,ui,64,64,0.5,0.5,,,vip glyph,P1,final,art-drop-08,
+por_maren_happy,portrait,ui,256,256,0.5,0.5,,,Story dialogue portrait,P1,final,art-drop-08,
+por_maren_neutral,portrait,ui,256,256,0.5,0.5,,,Story dialogue portrait,P1,final,art-drop-08,
+por_sela_happy,portrait,ui,256,256,0.5,0.5,,,Story dialogue portrait,P1,final,art-drop-08,
+por_sela_neutral,portrait,ui,256,256,0.5,0.5,,,Story dialogue portrait,P1,final,art-drop-08,
+por_tuk_happy,portrait,ui,256,256,0.5,0.5,,,Story dialogue portrait,P1,final,art-drop-08,
+por_tuk_neutral,portrait,ui,256,256,0.5,0.5,,,Story dialogue portrait,P1,final,art-drop-08,
 prp_buypad_active,decal,prp_camp,192,192,0.5,0.5,,,BuyPadNode shapes,P0,final,art-drop-02,Footprint 1.59 W × 1.21 D m.
 prp_buypad_locked,decal,prp_camp,192,192,0.5,0.5,,,BuyPadNode shapes,P0,final,art-drop-02,Footprint 1.59 W × 1.21 D m.
 prp_cookstation,station,prp_camp,192,192,0.5,0.15,,cook:4:8,CookStation shapes,P0,final,art-drop-02,Footprint 1.48 W × 1.25 D m.
@@ -98,12 +129,17 @@ res_meat_cooked,resource,res_items,48,48,0.5,0.5,,,meat_cooked.png,P0,final,art-
 res_meat_raw,resource,res_items,48,48,0.5,0.5,,,meat_raw.png,P0,final,art-drop-02,
 res_plank,resource,res_items,48,48,0.5,0.5,,,wood_bundle.png,P0,final,art-drop-02,
 ui_arrow_objective,ui,ui,64,64,0.5,0.5,,,objective arrow shapes,P0,final,art-drop-03,Downward arrow in neutral rotation.
+ui_banner_region,ui,ui,512,128,0.5,0.5,,,Region intro banner,P1,final,art-drop-08,Horizontal insets 96 pt.
 ui_btn_ad_9,ui,ui,96,64,0.5,0.5,,,Rewarded ad button shapes,P0,final,art-drop-03,Insets 24 pt. Left glyph space.
 ui_btn_close,ui,ui,56,56,0.5,0.5,,,Popup close button shapes,P0,final,art-drop-03,
 ui_btn_primary_9,ui,ui,96,64,0.5,0.5,,,Primary button shapes,P0,final,art-drop-03,Insets 24 pt.
 ui_btn_secondary_9,ui,ui,96,64,0.5,0.5,,,Secondary button shapes,P0,final,art-drop-03,Insets 24 pt.
+ui_daily_tile_9,ui,ui,96,112,0.5,0.5,,,Daily calendar tile shapes,P1,final,art-drop-08,Insets 24 pt.
 ui_hand_hint,ui,ui,96,96,0.5,0.5,,,Tutorial finger shapes,P0,final,art-drop-03,
 ui_joystick_base,ui,ui,160,160,0.5,0.5,,,JoystickNode shapes,P0,final,art-drop-03,
 ui_joystick_knob,ui,ui,72,72,0.5,0.5,,,JoystickNode shapes,P0,final,art-drop-03,
 ui_panel_9,ui,ui,96,96,0.5,0.5,,,"Popups, CashHUD shapes",P0,final,art-drop-03,Insets 32 pt.
 ui_pill_9,ui,ui,64,40,0.5,0.5,,,HUD counters,P0,final,art-drop-03,Insets 18 pt.
+ui_progress_bg_9,ui,ui,64,32,0.5,0.5,,,Progress track shapes,P1,final,art-drop-08,Insets 14 pt.
+ui_progress_fill_9,ui,ui,64,32,0.5,0.5,,,Progress fill shapes,P1,final,art-drop-08,Insets 14 pt.
+ui_toast_9,ui,ui,64,32,0.5,0.5,,,Toast panel shapes,P1,final,art-drop-08,Insets 14 pt.

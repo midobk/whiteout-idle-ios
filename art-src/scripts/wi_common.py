@@ -45,6 +45,13 @@ def write_json(path, value):
     path.write_text(json.dumps(value, separators=(',', ':')) + '\n', encoding='utf-8', newline='\n')
 
 
+def animation_stem(asset, action, direction, index):
+    if not direction and asset.endswith(f'_{action}'):
+        return f'{asset}_{index:02}'
+    base = '_'.join(part for part in (asset, action, direction) if part)
+    return f'{base}_{index:02}'
+
+
 def frames(row):
     if not row['anims']:
         return [row['id']]
@@ -59,8 +66,7 @@ def frames(row):
         if any(direction not in ('', 'fr', 'bk') for direction in directions):
             raise ValueError(f'invalid directions for {row["id"]}')
         for direction in directions:
-            base = '_'.join(part for part in (row['id'], name, direction) if part)
-            names.extend(f'{base}_{index:02}' for index in range(int(count)))
+            names.extend(animation_stem(row['id'], name, direction, index) for index in range(int(count)))
     if len(names) != len(set(names)):
         raise ValueError(f'duplicate animation frames for {row["id"]}')
     return names

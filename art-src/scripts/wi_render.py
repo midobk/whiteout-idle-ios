@@ -10,7 +10,7 @@ from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from wi_common import ASSET_ID, SOURCE
+from wi_common import ASSET_ID, SOURCE, animation_stem
 from wi_geometry import PROFILES, cell_arg, profile
 from wi_rig import RIG, TEMPLATE, configure_scene
 
@@ -138,7 +138,7 @@ def render(args):
                 root.rotation_euler.z = math.radians(ANGLES[direction])
                 if args.category != 'ground':
                     set_model_render_border(scene, root, key)
-                stem = '_'.join(part for part in (args.id, name, direction, f'{index:02}') if part)
+                stem = animation_stem(args.id, name, direction, index)
                 export_frame(scene, output / f'{stem}@3x.png')
 
 

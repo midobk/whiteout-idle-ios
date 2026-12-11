@@ -86,3 +86,10 @@ Use Python 3.12 with Pillow ≥ 13 for the art pipeline. The validator uses
 - Added seamless 1024 px ground tiles and three obstacles each for Frostwood, Icefall, Aurora, Ridge, Crown and Polar Night. Verified both wrap edges on every tile. Inspected each obstacle against its terrain and reviewed the gates and all cache poses.
 - All 29 manifest rows are final and add 34 imagesets. Validator self-test and full catalog and audio validation passed for 886 PNGs. Total shipped art is 53,038,403 bytes.
 - Next is B11 interface, effects, portraits, shop-card art and font.
+
+## art-drop-08 · 2026-12-11
+
+- Added five UI panels, 13 icons, six story portraits, five shop cards and seven effect rows including hit and level-up sequences. The display font is Lilita One Regular and its SIL Open Font License accompanies the TTF.
+- Visually inspected the panels, effects, icons, portraits and cards. The icons fit the 88% safe area and the portraits fit inside the 220 pt circle. The hit and level-up sequences have 14 distinct frames and use the specified catalog filenames.
+- All 36 manifest rows are final and add 48 imagesets. Validator self-test and catalog validation passed for 982 PNGs. Total shipped art is 55,547,507 bytes.
+- Next is B12 expedition ambience, music and remaining sound effects.
