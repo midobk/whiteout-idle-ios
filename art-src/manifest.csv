@@ -1,0 +1,3 @@
+id,category,atlas,cell_w,cell_h,anchor_x,anchor_y,dirs,anims,replaces,priority,status,drop,notes
+bld_townhall_t1,building,bld_camp,384,384,0.5,0.08,,,cabin.png,P0,pilot,art-drop-00,Footprint 3.55 W × 2.56 D m. Front-center anchor.
+chr_chief,character,chr_chief,128,128,0.5,0.16,"fr,bk",idle:6:8;walk:8:12,"chief.png, chief_idle.png, chief_walk_1.png, chief_walk_2.png",P0,pilot,art-drop-00,"1.9 m. At 24 fps, idle uses an 18-frame cycle and walk uses a 16-frame cycle."
