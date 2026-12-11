@@ -67,11 +67,13 @@ nonisolated struct DebugLaunchOptions: Equatable {
 extension IncomeSource {
     var isChief: Bool {
         switch self {
-        case .plankSale, .bearBounty, .meal: return true
+        // Served meals stay "active": the chief hunts the meat (D-007).
+        case .plankSale, .bearBounty, .meal, .servedMeal: return true
         case .workerLumber, .hunterPatrol, .reward: return false
         }
     }
 
+    /// Hands-free income only (D-004, D-007).
     var isAutomated: Bool { self == .workerLumber || self == .hunterPatrol }
 }
 
@@ -176,7 +178,20 @@ final class DebugHarness {
                      + "step=%d chapter=%d mem_mb=%.0f fstep=%d gt=%.0f ts=%d mode=%@",
                      t, fps, Self.nodeCount(scene), economy.money, Double(chief) / span,
                      Double(auto) / span, economy.step, economy.frontierChapter,
-                     Self.memoryFootprintMB(), economy.frontierStep, gameTime, timeScale, mode))
+                     Self.memoryFootprintMB(), economy.frontierStep, gameTime, timeScale, mode)
+              + " src=" + Self.sourceBreakdown(incomeEvents.map { ($0.amount, $0.source) }, minutes: span)
+              + (autoplay.map { " ap=" + $0.goalSummary } ?? ""))
+    }
+
+    /// Per-source income per minute: `pl` planks, `bo` bounties, `me` meals the chief served, `sm` meals a hired server sold,
+    /// `wl` worker lumber, `hp` hunter patrol, `rw` rewards (A4 calibration).
+    static func sourceBreakdown(_ events: [(Int, IncomeSource)], minutes: Double) -> String {
+        let order: [(IncomeSource, String)] = [(.plankSale, "pl"), (.bearBounty, "bo"), (.meal, "me"), (.servedMeal, "sm"),
+                                               (.workerLumber, "wl"), (.hunterPatrol, "hp"), (.reward, "rw")]
+        return order.map { source, tag in
+            let total = events.filter { $0.1 == source }.reduce(0) { $0 + $1.0 }
+            return "\(tag):\(Int((Double(total) / max(minutes, 1e-9)).rounded()))"
+        }.joined(separator: ",")
     }
 
     // MARK: Measurements
@@ -217,7 +232,9 @@ extension Economy {
     @discardableResult
     func debugAdvance(toChapter chapter: Int) -> Int {
         var completed = 0
-        while frontierChapter < chapter, completed < 5_000 {
+        // The core camp always completes first, so `-startChapter 1` means
+        // "Chapter 1 begins" (frontierChapter reads 1 during the core camp too).
+        while step < Tuning.steps.count || frontierChapter < chapter, completed < 5_000 {
             guard let pad = currentStep else { break }
             if frontierTrialActive {
                 let trial = frontierTrialProgress

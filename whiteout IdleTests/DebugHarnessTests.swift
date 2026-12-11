@@ -128,6 +128,20 @@ final class DebugHarnessTests: XCTestCase {
         XCTAssertEqual(AutoplayController.choose(w, allowSpending: true).0, .serve)
     }
 
+    /// Regression (A4 calibration stall): before SERVE MEALS the fire fills
+    /// up; a pack full of raw meat must not park the chief beside it.
+    func test_choose_fullFireWithMeatPackHuntsForBounty() {
+        var w = campWorld()
+        w.hasCookStation = true
+        w.fireHasFreeSlot = false
+        w.hasRawFood = true
+        w.carried = w.capacity
+        w.bears = [CGPoint(x: 0, y: -400)]
+        XCTAssertEqual(AutoplayController.choose(w, allowSpending: true).0, .hunt)
+        w.fireHasFreeSlot = true
+        XCTAssertEqual(AutoplayController.choose(w, allowSpending: true).0, .cook)
+    }
+
     func test_choose_huntsOnlyWhenHealthy() {
         var w = campWorld()
         w.bears = [CGPoint(x: 0, y: -400)]
@@ -151,6 +165,17 @@ final class DebugHarnessTests: XCTestCase {
         w.chief = CGPoint(x: 100, y: 60)
         let exit = AutoplayController.choose(w, allowSpending: true).1
         XCTAssertLessThan(exit?.y ?? .infinity, -22, "then walk straight down through it")
+    }
+
+    /// Regression (A4 real-time run): the counter sits on the fence line
+    /// (tablePos.y -212 < campRect.minY -210); serving must not detour out
+    /// through the gate.
+    func test_waypoint_counterOnFenceIsCampSide() {
+        let w = campWorld()
+        let chief = CGPoint(x: 0, y: 100)
+        let counter = CGPoint(x: Tuning.tablePos.x, y: Tuning.tablePos.y)
+        XCTAssertEqual(AutoplayController.waypoint(from: chief, to: counter, world: w, campSide: true), counter)
+        XCTAssertNotEqual(AutoplayController.waypoint(from: chief, to: counter, world: w), counter)
     }
 
     func test_waypoint_routesThroughGate() {

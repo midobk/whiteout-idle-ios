@@ -38,3 +38,11 @@ Why: these are the simplest ids from ASSET_SPEC §8 for each call site. Building
 Alternatives: wiring animators into all actors now (untestable without art).
 Revisit if: B's manifest uses different ids (A15 updates ArtSpec).
 
+
+### D-007 (2026-12-10, A) A4 balance interpretations
+Why:
+- **Served meals stay "active" income.** A meal a hired server sells is now its own source (`servedMeal`, telemetry tag `sm`), but it still counts as `ipm_chief`, because the meat behind it is hunted by the chief. Measured: counting `sm` as automated makes the camp 84% automated the moment the core camp ends, against the 25% target. Only hands-free lumber and hunter patrol count as automated (D-004 unchanged). Offline earnings already follow the same rule.
+- **"6 min of the current active income" means income under the A4 play assumption** (optimal play plus 4 Aurora Blessings per hour, i.e. x4/3). The targets cannot all hold otherwise. A Ch6+ chapter of 16 pads in 100-110 min averages 6.25-6.9 min per pad, so "no pad over 6 min" is only reachable at the low edge of the ±15% band. The model aims Ch6+ chapters at about 90-95 min (inside the band). It flattens base prices so pads cost roughly the same number of minutes within a chapter.
+- **Calibration is measured with autoplay** at `-timeScale 4`, 80 s per chapter start (index n = start of Chapter n). Income inside a chapter is interpolated by spend toward the next chapter's start. Autoplay is a stand-in for "optimal play". A human will be slower early on, and the full-speed core run in A4's done-when checks that.
+Alternatives: measure the 6-min rule against unboosted income (would force Ch6+ to about 72 min, outside the band); count served meals as automated (84% at the end of the core camp instead of 25%).
+Revisit if: playtests or A8 analytics show real pad intervals differ by more than 30% from the model.

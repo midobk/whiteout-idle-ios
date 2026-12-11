@@ -3826,6 +3826,7 @@ final class GameScene: SKScene {
                                                 y: entry.node.position.y + 40), duration: 0.25)
             fly.timingMode = .easeIn
             let requestedFood = entry.requestedFood
+            let mealSource: IncomeSource = automated ? .servedMeal : .meal
             let villager = entry.node
             meal.run(SKAction.sequence([fly, SKAction.removeFromParent(), SKAction.run { [weak self] in
                 guard let self else { return }
@@ -3835,7 +3836,7 @@ final class GameScene: SKScene {
                 let base = requestedFood == .cookedFish ? self.economy.fishPrice : self.economy.mealPrice
                 let streakMultiplier = 1 + min(0.30, Double(self.serviceStreak) * 0.03)
                 self.earn(Int((Double(base) * streakMultiplier).rounded()),
-                          from: villager.position, bills: requestedFood == .cookedFish ? 4 : 3, source: .meal)
+                          from: villager.position, bills: requestedFood == .cookedFish ? 4 : 3, source: mealSource)
                 self.economy.recordTrialMealServed()
                 if self.serviceStreak > 0, self.serviceStreak.isMultiple(of: 10) {
                     self.showToast("HOT SERVICE ×\(self.serviceStreak)\nCash bonus +30%", duration: 1.8)
@@ -4872,6 +4873,7 @@ extension GameScene {
         w.bears = bears.map(\.node.position)
         w.pickups = pickups.map(\.node.position)
         w.hasCookStation = cookStation != nil
+        w.fireHasFreeSlot = cookStation?.hasFreeSlot ?? false
         w.cookedReady = cookStation?.cookedCount ?? 0
         w.hasServeTable = serveTable != nil
         w.tableHasRoom = serveTable?.hasRoomForMeal ?? false

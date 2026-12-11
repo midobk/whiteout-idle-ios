@@ -13,7 +13,8 @@ import Foundation
 /// Where a cash payout came from (income attribution for telemetry,
 /// balancing and analytics).
 enum IncomeSource {
-    case plankSale, bearBounty, meal, workerLumber, hunterPatrol, reward
+    /// `meal` = served with the chief at the counter; `servedMeal` = served by a hired server.
+    case plankSale, bearBounty, meal, servedMeal, workerLumber, hunterPatrol, reward
 }
 
 enum CarryKind {
@@ -87,24 +88,27 @@ enum FrontierProject: CaseIterable, Equatable, Hashable {
         }
     }
 
+    /// A4 (plan/BALANCE.md): prices rise gently in cycle order so each pad
+    /// costs about the same minutes of income as the camp grows inside a
+    /// chapter. OPEN FRONTIER is the finale and may take up to 10 min.
     var basePrice: Int {
         switch self {
-        case .lumberDepot: return 900
-        case .huntersLodge: return 1_150
-        case .fieldKitchen: return 1_450
-        case .supplyDepot: return 1_800
+        case .lumberDepot: return 1_500
+        case .huntersLodge: return 1_600
+        case .fieldKitchen: return 1_700
+        case .supplyDepot: return 1_950
         case .lumberCrew: return 2_250
-        case .weaponForge: return 2_650
-        case .workerPacks: return 2_250
-        case .hunterPatrol: return 3_150
-        case .counterRacks: return 1_650
-        case .waitingShelter: return 2_200
-        case .townCrier: return 1_950
-        case .iceFishery: return 3_250
-        case .secondCounter: return 2_800
-        case .secondServer: return 3_600
-        case .auroraBeacon: return 4_800
-        case .openFrontier: return 2_800
+        case .weaponForge: return 2_350
+        case .workerPacks: return 2_450
+        case .hunterPatrol: return 2_550
+        case .counterRacks: return 1_800
+        case .waitingShelter: return 2_150
+        case .townCrier: return 2_050
+        case .iceFishery: return 2_800
+        case .secondCounter: return 2_700
+        case .secondServer: return 2_900
+        case .auroraBeacon: return 3_000
+        case .openFrontier: return 4_500
         }
     }
 
@@ -488,22 +492,44 @@ enum Tuning {
                          chapterProjectCount: projects.count)
     }
 
+    /// Chapter n's price multiplier, solved in A4 for Ch1-8 (index 0 = Ch1).
+    /// Ch1-12 are solved against measured income (Ch10-11 interpolated).
+    static let solvedChapterPriceMultipliers: [Double] = [
+        1.431, 3.046, 6.012, 14.022, 30.429, 61.754,
+        121.679, 239.853, 432.552, 719.951, 1_203.338, 1_856.523
+    ]
+    /// Past the table, prices follow the measured Ch12→13 income growth
+    /// (x1.42 and x1.57 in two runs; mean x1.5).
+    static let chapterPriceTailGrowth = 1.5
+
+    static let workerIncomeBase = 1.6
+
+    static func chapterPriceMultiplier(_ number: Int) -> Double {
+        let chapter = max(1, number)
+        let table = solvedChapterPriceMultipliers
+        if chapter <= table.count { return table[chapter - 1] }
+        return table[table.count - 1] * pow(chapterPriceTailGrowth, Double(chapter - table.count))
+    }
+
     static func regionalChapter(number: Int, projectCount: Int? = nil) -> RegionalChapter {
         let chapter = max(1, number)
         let regions = FrontierRegion.allCases
         let region = regions[(chapter - 1) % regions.count]
         let progress = chapter - 1
 
-        // Front-load enough price growth to make each region feel earned,
-        // then soften the endless tail so a long-running save never hits an
-        // exponential wall. Worker earnings grow with the same chapters.
+        // A4 (plan/BALANCE.md): chapters 1-8 are solved against measured
+        // income so the cumulative pacing hits its targets. Later chapters keep
+        // prices growing in step with income, so endless chapters stay flat.
         let earlyGrowth = min(progress, 10)
         let lateGrowth = max(0, progress - 10)
-        let priceMultiplier = pow(1.24, Double(earlyGrowth)) * pow(1.08, Double(lateGrowth))
+        let priceMultiplier = chapterPriceMultiplier(chapter)
         // Worker income compounds slightly below price growth: each chapter
         // takes a bit longer than the last, but progress never stalls into a
         // wall the way a linear income against exponential prices would.
-        let incomeMultiplier = pow(1.19, Double(earlyGrowth)) * pow(1.065, Double(lateGrowth))
+        // A4: x1.6 base and 1.33/chapter (was 1.0 and 1.19) so hands-free
+        // income is about 25% at the end of the core camp, ≥ 50% by Ch3 and
+        // ≥ 65% by Ch5. Offline earnings scale with it as well.
+        let incomeMultiplier = workerIncomeBase * pow(1.33, Double(earlyGrowth)) * pow(1.065, Double(lateGrowth))
         let bearHealthMultiplier = 1 + Double(progress) * 0.17
 
         let count = projectCount ?? (chapter == 1 ? frontierCycle.count : regionalFrontierCycle.count)

@@ -2,13 +2,16 @@
 
 ## Current
 - Branch: `feature/systems` (cut from `main` @ 2c30a07 after A0)
-- Current task: A4 Economy simulator and balance pass
+- Current task: A4 Economy simulator and balance pass. Part 1 committed: model, tests, tuning, BALANCE.md. Open: the `-timeScale 1` core-camp check.
 - A3: **open**. Done: Economy(defaults:) and 24 persistence tests. M3 §11 is 10 PASS, 3 CODE, 14 OPEN; see `plan/M3_STATUS.md`. The device force-quit step is blocked. A will come back to the OPEN visual items.
 - Next: A5 Save-data safety (includes the open money-across-kill question from M3_STATUS)
-- Blockers: iPhone 14 unavailable since about 20:01 (OWNER_REQUESTS). VC-4 waits; independent work continues.
-- B pilot (`art-drop-00`): not yet tagged; `origin/feature/art` exists.
+- Blockers: none. iPhone 14 reconnected (CoreDevice: available (paired)); A3 device check queued after the simulator run.
+- B pilot (`art-drop-00` @ aef4c1a): tagged; merge and check in progress. Verdict pending device evidence.
 
-## Last green verification (A3 part 2, 2026-12-10)
+## Last green verification (A4 part 1, 2026-12-10)
+- VC-1: BUILD SUCCEEDED, 0 compiler warnings. VC-2: TEST SUCCEEDED, **113 tests**, 0 failures (9 EconomyBalanceTests).
+
+## A3 part 2 verification (2026-12-10)
 - VC-1: BUILD SUCCEEDED, 0 compiler warnings. VC-2: TEST SUCCEEDED, **102 tests**, 0 failures.
 - VC-3: autoplay and relaunch runs in M3_STATUS (#8, #9), 0 crash markers.
 

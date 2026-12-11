@@ -40,7 +40,7 @@ Simulator: WI-iPhone (iPhone 17 Pro Max, iOS 26.3). Unit tests live in `whiteout
 ## Progression and UI
 | # | Item | Status | Evidence |
 |---|---|---|---|
-| 19 | Trial UI spells out Bears/Meals/Lumber | OPEN | |
+| 19 | Trial UI spells out Bears/Meals/Lumber | CODE | `GameScene` trial status string: "Bears defeated x/y • Meals served x/y • Lumber deliveries x/y" (no B/M/W abbreviations) |
 | 20 | Manual guard kill counts toward Trial bears only while the Trial is active, never twice | OPEN | |
 | 21 | Ready-to-claim region pays once on return; recrossing or relaunch cannot pay again | PASS | `test_claim_paysExactlyOnce_evenAfterRelaunch`. Simulator A1 run: secured → return → money 0 → 860, paid once |
 | 22 | frontierTrialReward pays once at OPEN FRONTIER with the "FRONTIER OPENED" message | OPEN | |

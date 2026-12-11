@@ -32,6 +32,9 @@ nonisolated struct AutoplayWorld {
     var bears: [CGPoint] = []
     var pickups: [CGPoint] = []
     var hasCookStation = false
+    /// The fire only takes raw meat into a free slot; a full fire (cooked pile
+    /// capped before SERVE MEALS) must not pin the chief beside it forever.
+    var fireHasFreeSlot = true
     var cookedReady = 0
     var hasServeTable = false
     var tableHasRoom = true
@@ -54,6 +57,16 @@ nonisolated final class AutoplayController {
     /// VC-4 run cannot spend the owner's save (DECISIONS D-003).
     let allowSpending: Bool
     private(set) var goal: AutoplayGoal = .idle
+    /// Seconds (scaled frame time) spent per goal; printed as `ap=` in telemetry.
+    private(set) var goalSeconds: [AutoplayGoal: Double] = [:]
+    /// Seconds spent sidestepping out of a stall.
+    private(set) var sidestepSeconds: Double = 0
+
+    var goalSummary: String {
+        let parts = goalSeconds.sorted { $0.value > $1.value }
+            .map { "\($0.key):\(Int($0.value.rounded()))" }
+        return (parts + ["side:\(Int(sidestepSeconds.rounded()))"]).joined(separator: ",")
+    }
     private var stuckClock: TimeInterval = 0
     private var stuckAnchor: CGPoint = .zero
     private var sidestepRemaining: TimeInterval = 0
@@ -68,9 +81,13 @@ nonisolated final class AutoplayController {
         guard world.mode != .transitioning else { return .zero }
         let (newGoal, target, arrive) = Self.choose(world, allowSpending: allowSpending)
         goal = newGoal
+        goalSeconds[newGoal, default: 0] += dt
         guard let target else { return .zero }
 
-        let waypoint = world.mode == .camp ? Self.waypoint(from: world.chief, to: target, world: world) : target
+        let campSide: Set<AutoplayGoal> = [.buy, .serve, .cook, .collectCooked, .sell]
+        let waypoint = world.mode == .camp
+            ? Self.waypoint(from: world.chief, to: target, world: world, campSide: campSide.contains(newGoal))
+            : target
         let dx = waypoint.x - world.chief.x
         let dy = waypoint.y - world.chief.y
         let distance = hypot(dx, dy)
@@ -83,6 +100,7 @@ nonisolated final class AutoplayController {
         // Stuck detection: walking but not getting anywhere → sidestep.
         if sidestepRemaining > 0 {
             sidestepRemaining -= dt
+            sidestepSeconds += dt
             return sidestepVector
         }
         stuckClock += dt
@@ -122,7 +140,7 @@ nonisolated final class AutoplayController {
         if w.hasCookedFood, w.hasServeTable, w.tableHasRoom {
             return (.serve, w.tablePos, 70)
         }
-        if w.hasRawFood, w.hasCookStation {
+        if w.hasRawFood, w.hasCookStation, w.fireHasFreeSlot {
             return (.cook, w.firePos, 80)
         }
         let hasRoom = w.carried < w.capacity
@@ -135,7 +153,10 @@ nonisolated final class AutoplayController {
         if hasRoom, let pickup = nearest(w.pickups, to: w.chief) {
             return (.pickup, pickup, 16)
         }
-        if hasRoom, w.chiefHealthFraction > 0.4, !w.hasPlank, let bear = nearest(w.bears, to: w.chief) {
+        // A pack full of raw meat (fire full before SERVE MEALS) still earns
+        // bear bounties, which is how a player buys their way out.
+        if hasRoom || w.hasRawFood, w.chiefHealthFraction > 0.4, !w.hasPlank,
+           let bear = nearest(w.bears, to: w.chief) {
             return (.hunt, bear, 60)
         }
         if hasRoom, let tree = nearest(w.trees, to: w.chief) {
@@ -149,11 +170,14 @@ nonisolated final class AutoplayController {
 
     /// Routes through the camp gate when the chief and the target are on
     /// different sides of the fence (the only gap is the bottom gate).
-    static func waypoint(from chief: CGPoint, to target: CGPoint, world w: AutoplayWorld) -> CGPoint {
+    /// `campSide`: stations and pads are used from inside the fence even when
+    /// they sit on it (the counter is at y -212, the fence at y -210).
+    static func waypoint(from chief: CGPoint, to target: CGPoint, world w: AutoplayWorld,
+                         campSide: Bool = false) -> CGPoint {
         let rect = w.campRect
         guard rect.width > 0 else { return target }
         let chiefInside = rect.insetBy(dx: -6, dy: -6).contains(chief)
-        let targetInside = rect.contains(target)
+        let targetInside = campSide ? rect.insetBy(dx: -40, dy: -40).contains(target) : rect.contains(target)
         guard chiefInside != targetInside else { return target }
         let gateX: CGFloat = 0
         let lane = w.gateHalfWidth * 0.55
