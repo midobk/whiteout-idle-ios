@@ -20,3 +20,22 @@ Checked 2026-12-10 by A on `feature/systems` (merge 7850a5e). Pilot set complete
 **Not checked yet** (no assets): bear-relative scale, silhouettes at 50% zoom, camp texture memory (A measures it when P0 lands; the total device footprint was 197 MB at Ch57 camp).
 
 **A-side changes done for this drop** (no art edited): B sprites now take the manifest cell size and anchor through `ArtCatalog.applySpecGeometry`. The chief runs idle/walk through SpriteAnimator (left = body mirror). DEBUG `-artDebug 1` draws the node-origin crosses. Collision boxes from the footprint notes and the placeholder moves to `legacy/` wait for the PASS drop.
+
+## art-drop-00b: PASS
+`art-drop-00b` (7efa647) checked 2026-12-10 by A on `feature/systems` and merged with `--no-ff`. Both CHANGES from art-drop-00 are resolved. Bulk render and export may proceed.
+
+- **Validator:** "Art validation passed" for all 58 PNGs. B's new sole-anchor check in `wi_validate.py` was reviewed. It counts alpha = 255 as opaque and requires the soles at round(cell × anchor) ± 1 px.
+- **Feet on the cross, on device** (iPhone 14, owner save at Ch57, Debug build installed in place, no reset or autoplay, `-artDebug 1 -snapshot 12`):
+  - In 5 frames 3 s apart, the chief's boots end **3 px @3x (1 pt) above** the node-origin cross (y 1359 vs 1362).
+  - Evidence: `plan/evidence/A15_pilot00b_device_chief_cross.png`.
+  - Measured on the source PNGs with alpha > 40, the soft boot fringe sits 58-60 px @3x from the cell bottom (target 61). This is 1-3 px, under 1 pt, and does not block.
+- **Door vs chief scale:** the door opening along the centre column measures 332 px @3x (y 705-1036), against the chief's 312 px. A spec-scale composite with the chief standing at the door shows the hood clearing the frame. Evidence: `plan/evidence/A15_pilot00b_door_vs_chief.png`.
+- **Hall base:** 95 px from the cell bottom vs the 92 px anchor (3 px @3x, unchanged from 00, accepted).
+- **Device loading and runtime:**
+  - The `WI_ART` line shows all 28 chief frames and `bld_townhall_t1` loading at 384×384 through `SKTexture(imageNamed:)`.
+  - 0 crash markers, 60 fps, about 233 MB in Ch57 camp.
+  - The `bk` idle frames render on device (5 frames).
+- **Sharpness:** crisp at the device camera zoom (×0.8). No blur or haloing in the device frames.
+- **Not shown on device:** `bld_townhall_t1` stays off screen, because the owner's Ch57 save has a higher-tier hall. Its base was checked on the simulator, and its texture loads on device.
+
+Device screenshots now come from `-snapshot N`. It writes 5 `drawHierarchy` frames to the app's Documents, and `devicectl device copy from` pulls them off the phone (DEBUG only).
