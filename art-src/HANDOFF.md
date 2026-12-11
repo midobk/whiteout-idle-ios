@@ -72,3 +72,10 @@ Use Python 3.12 with Pillow ≥ 13 for the art pipeline. The validator uses
 - Inspected the five sequences, including the hunter's impact pose, runner's tray, and storm bear's ice crest. The ten walk direction loops passed the frame 07-to-00 check.
 - Validator self-test and catalog validation passed for 764 PNGs. Reduced render color noise in the new pairs to reserve space for the remaining drops. The 170 @3x alpha channels are exact against the aligned source; no visible RGB channel changed by more than 5 levels. Shipped art totals 37,875,899 bytes.
 - To re-export use `--anchor-soles` and the manifest's PNG pair target. Next: B9 P1 buildings.
+
+## art-drop-06 · 2026-12-11
+
+- Added 22 building sprites across eight three-tier families and two beacon states. The largest measured model dimensions were 4.574 m wide, 3.042 m deep, and 3.75 m high. Inspected every three-tier comparison and both beacon states at the shared scale.
+- The beacon aura has eight distinct RGBA frames at 10 fps. Its manifest action is glow.
+- All 23 rows are final and add 30 imagesets. Validator self-test and catalog validation passed for 824 PNGs. Shipped art totals 47,993,693 bytes. New PNG pairs use the export size target to limit color and low-opacity shadow noise.
+- Next is B10 expedition scenery and caches.
