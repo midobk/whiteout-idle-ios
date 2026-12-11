@@ -27,7 +27,7 @@ def encode_png(image):
         return stream.getvalue()
 
 
-def finish_shadow(image):
+def finish_shadow(image, reduce_noise=False):
     """Keep the rendered catcher shape, tapering it into the transparent cell."""
     alpha = image.getchannel('A')
     model = alpha.point(lambda value: 255 if value >= 230 else 0)
@@ -42,7 +42,11 @@ def finish_shadow(image):
     y = Image.frombytes('L', (1, height), ramp(height)).resize(image.size)
     fade = ImageChops.multiply(x, y)
     shadow = Image.new('RGBA', image.size, '#1E2A3A')
-    opacity = alpha.point(lambda value: min(104, round(value * .72)))
+    if reduce_noise:
+        matte = alpha.filter(ImageFilter.GaussianBlur(1.2))
+        opacity = matte.point(lambda value: 0 if value < 4 else min(104, round(value * .72 / 4) * 4))
+    else:
+        opacity = alpha.point(lambda value: min(104, round(value * .72)))
     shadow.putalpha(ImageChops.multiply(opacity, fade))
     return Image.composite(image, shadow, model)
 
@@ -138,7 +142,7 @@ def export(args):
             (imageset_path / f'{name}.png').write_bytes(encode_png(image))
         else:
             if geometry.shadow:
-                image = finish_shadow(image)
+                image = finish_shadow(image, reduce_noise=args.max_pair_bytes is not None)
             high, low = encode_pair(image, args.max_pair_bytes)
             (imageset_path / f'{name}@3x.png').write_bytes(high)
             (imageset_path / f'{name}@2x.png').write_bytes(low)
