@@ -58,7 +58,23 @@ def outline():
     links.new(nodes.new('ShaderNodeBsdfTransparent').outputs[0], mix.inputs[1])
     links.new(emission.outputs[0], mix.inputs[2])
     links.new(mix.outputs[0], nodes.new('ShaderNodeOutputMaterial').inputs['Surface'])
+    camera_only_ink(result)
     return result
+
+
+def camera_only_ink(ink):
+    # A camera-visible ink hull must let lighting rays reach the enclosed model.
+    nodes, links = ink.node_tree.nodes, ink.node_tree.links
+    if nodes.get('WI Ink Camera Mask'):
+        return
+    mix = next(node for node in nodes if node.type == 'MIX_SHADER')
+    backface = mix.inputs[0].links[0].from_socket
+    mask = nodes.new('ShaderNodeMath')
+    mask.name = 'WI Ink Camera Mask'
+    mask.operation = 'MULTIPLY'
+    links.new(backface, mask.inputs[0])
+    links.new(nodes.new('ShaderNodeLightPath').outputs['Is Camera Ray'], mask.inputs[1])
+    links.new(mask.outputs[0], mix.inputs[0])
 
 
 def outlined(obj, thickness=.016):

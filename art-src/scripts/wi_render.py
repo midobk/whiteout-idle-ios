@@ -6,6 +6,8 @@ import sys
 from pathlib import Path
 
 import bpy
+from bpy_extras.object_utils import world_to_camera_view
+from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from wi_common import ASSET_ID, SOURCE
@@ -52,6 +54,9 @@ def assign_action(root, name):
     if action.slots:
         track.action_slot = action.slots[0]
     track.use_nla = False
+    for obj in root.children_recursive:
+        if obj.get('wi_action'):
+            obj.hide_render = obj['wi_action'] != name
     return action.frame_range
 
 
@@ -59,6 +64,28 @@ def export_frame(scene, destination):
     destination.parent.mkdir(parents=True, exist_ok=True)
     scene.render.filepath = str(destination)
     bpy.ops.render.render(write_still=True)
+
+
+def set_actor_render_border(scene, root):
+    """Skip empty film while retaining the full fixed-cell output."""
+    bpy.context.view_layer.update()
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    corners = []
+    for obj in root.children_recursive:
+        if obj.type == 'MESH' and not obj.hide_render:
+            evaluated = obj.evaluated_get(depsgraph)
+            corners.extend(world_to_camera_view(scene, scene.camera, evaluated.matrix_world @ Vector(corner))
+                           for corner in evaluated.bound_box)
+    if not corners:
+        return
+    render = scene.render
+    margin_x, margin_y = 14 / render.resolution_x, 14 / render.resolution_y
+    render.border_min_x = max(0, min(point.x for point in corners) - margin_x)
+    render.border_max_x = min(1, max(point.x for point in corners) + margin_x)
+    render.border_min_y = max(0, min(point.y for point in corners) - margin_y)
+    render.border_max_y = min(1, max(point.y for point in corners) + margin_y)
+    render.use_crop_to_border = False
+    render.use_border = True
 
 
 def render(args):
@@ -98,6 +125,8 @@ def render(args):
                 sample = first + index * step
                 scene.frame_set(math.floor(sample), subframe=sample % 1)
                 root.rotation_euler.z = math.radians(ANGLES[direction])
+                if args.category in ('character', 'enemy'):
+                    set_actor_render_border(scene, root)
                 stem = '_'.join(part for part in (args.id, name, direction, f'{index:02}') if part)
                 export_frame(scene, output / f'{stem}@3x.png')
 

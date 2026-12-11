@@ -166,7 +166,7 @@ def validate(art=ART, source=SOURCE, ffprobe='ffprobe'):
                         nine_slice = name.endswith('_9') or name == 'ui_banner_region'
                         check_png(file, size, not (geometry.single or nine_slice),
                                   budget=250_000 if scale == 3 else None,
-                                  sole_anchor=geometry.anchor if asset_id == 'chr_chief' else None)
+                                  sole_anchor=geometry.anchor if row['category'] in ('character', 'enemy') else None)
                     pngs = {item.name for item in directory.iterdir() if item.suffix.lower() == '.png'}
                     references = {image['filename'] for image in metadata['images'] if 'filename' in image}
                     if pngs != references:
