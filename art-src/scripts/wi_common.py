@@ -26,6 +26,8 @@ def manifest(source=SOURCE):
 
 def catalog_location(catalog, asset_id, atlas):
     group = catalog / GROUPS[asset_id.split('_')[0]]
+    if atlas == 'prp_camp':
+        group = catalog / 'Props'
     return group / f'{atlas}.spriteatlas' if atlas else group
 
 

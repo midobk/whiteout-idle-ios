@@ -48,7 +48,10 @@ def assign_action(root, name):
     action = bpy.data.actions.get(name)
     if action is None:
         raise ValueError(f'no Blender action named {name!r}')
-    target = next((obj for obj in root.children_recursive if obj.type == 'ARMATURE'), root)
+    if target_name := root.get('wi_action_target'):
+        target = bpy.data.objects[target_name]
+    else:
+        target = next((obj for obj in root.children_recursive if obj.type == 'ARMATURE'), root)
     track = target.animation_data_create()
     track.action = action
     if action.slots:
@@ -66,20 +69,25 @@ def export_frame(scene, destination):
     bpy.ops.render.render(write_still=True)
 
 
-def set_actor_render_border(scene, root):
+def set_model_render_border(scene, root, key=None):
     """Skip empty film while retaining the full fixed-cell output."""
     bpy.context.view_layer.update()
     depsgraph = bpy.context.evaluated_depsgraph_get()
-    corners = []
+    world = []
     for obj in root.children_recursive:
         if obj.type == 'MESH' and not obj.hide_render:
             evaluated = obj.evaluated_get(depsgraph)
-            corners.extend(world_to_camera_view(scene, scene.camera, evaluated.matrix_world @ Vector(corner))
-                           for corner in evaluated.bound_box)
-    if not corners:
+            world.extend(evaluated.matrix_world @ Vector(corner) for corner in evaluated.bound_box)
+    if not world:
         return
+    padding = 14
+    if key:
+        direction = key.matrix_world.to_quaternion() @ Vector((0,0,-1))
+        padding += 28 * max(0, max(point.z for point in world))
+        world.extend([point - direction * (point.z / direction.z) for point in world if point.z > 0])
+    corners = [world_to_camera_view(scene, scene.camera, point) for point in world]
     render = scene.render
-    margin_x, margin_y = 14 / render.resolution_x, 14 / render.resolution_y
+    margin_x, margin_y = padding / render.resolution_x, padding / render.resolution_y
     render.border_min_x = max(0, min(point.x for point in corners) - margin_x)
     render.border_max_x = min(1, max(point.x for point in corners) + margin_x)
     render.border_min_y = max(0, min(point.y for point in corners) - margin_y)
@@ -98,6 +106,7 @@ def render(args):
     geometry = profile(args.category, args.cell)
     rig = install_rig(scene)
     configure_camera(scene, rig, args.category, geometry)
+    key = next((obj for obj in rig[1].objects if obj.type == 'LIGHT' and obj.data.use_shadow), None) if geometry.shadow else None
     directions = args.dirs.split(',')
     if any(direction not in ANGLES for direction in directions) or len(directions) != len(set(directions)):
         raise ValueError('directions must be fr,bk, fr, bk or omitted')
@@ -106,6 +115,8 @@ def render(args):
         if len(directions) != 1:
             raise ValueError('a static render accepts at most one direction')
         root.rotation_euler.z = math.radians(ANGLES[directions[0]])
+        if args.category != 'ground':
+            set_model_render_border(scene, root, key)
         suffix = '.png' if geometry.single else '@3x.png'
         export_frame(scene, output / f'{args.id}{suffix}')
         return
@@ -125,8 +136,8 @@ def render(args):
                 sample = first + index * step
                 scene.frame_set(math.floor(sample), subframe=sample % 1)
                 root.rotation_euler.z = math.radians(ANGLES[direction])
-                if args.category in ('character', 'enemy'):
-                    set_actor_render_border(scene, root)
+                if args.category != 'ground':
+                    set_model_render_border(scene, root, key)
                 stem = '_'.join(part for part in (args.id, name, direction, f'{index:02}') if part)
                 export_frame(scene, output / f'{stem}@3x.png')
 

@@ -1,6 +1,34 @@
 id,category,atlas,cell_w,cell_h,anchor_x,anchor_y,dirs,anims,replaces,priority,status,drop,notes
+bld_cookhouse_t1,building,bld_camp,384,384,0.5,0.08,,,cookhouse.png,P0,final,art-drop-02,Footprint 3.87 W × 2.48 D m.
+bld_furnace,station,prp_camp,192,192,0.5,0.15,,lit:8:10,furnace.png,P0,final,art-drop-02,Footprint 1.54 W × 1.33 D m.
+bld_furnace_cold,station,prp_camp,192,192,0.5,0.15,,,furnace.png,P0,final,art-drop-02,Footprint 1.54 W × 1.33 D m.
+bld_hunterlodge_t1,building,bld_camp,384,384,0.5,0.08,,,hunters_hut.png,P0,final,art-drop-02,Footprint 3.54 W × 2.62 D m.
+bld_lumbermill_t1,building,bld_camp,384,384,0.5,0.08,,,lumber_mill.png,P0,final,art-drop-02,Footprint 4.00 W × 2.65 D m.
 bld_townhall_t1,building,bld_camp,384,384,0.5,0.08,,,cabin.png,P0,pilot,art-drop-00b,Footprint 3.55 W × 2.56 D m. Front-center anchor.
 chr_chief,character,chr_chief,128,128,0.5,0.16,"fr,bk",idle:6:8;walk:8:12;swing:6:16.7:03,"chief.png, chief_idle.png, chief_walk_1.png, chief_walk_2.png",P0,final,art-drop-01,"1.9 m. Export with --anchor-soles. Two directions, swing impact frame 03."
 chr_lumberjack,character,chr_lumberjack,128,128,0.5,0.16,"fr,bk",idle:4:6;walk:8:12;chop:6:15:03,"worker.png, worker_walk_1.png, worker_walk_2.png, worker_carry_wood.png",P0,final,art-drop-01,1.8 m. Shared humanoid rig. Export with --anchor-soles. Chop impact frame 03.
 chr_villager_a,character,chr_villager_a,128,128,0.5,0.16,"fr,bk",idle:4:6;walk:8:12;cheer:4:10,worker.png (VillagerNode),P0,final,art-drop-01,1.7 m. Shared humanoid rig. Export with --anchor-soles.
 enm_bear,enemy,enm_bear,224,224,0.5,0.28,"fr,bk",idle:6:8;walk:8:10;attack:6:12:03;die:6:12,polar_bear.png,P0,final,art-drop-01,"2.6 m long, 1.3 m at shoulder. Export with --anchor-soles. Front-only die, use fr or mirror for left."
+fx_shadow_blob,fx,fx,64,32,0.5,0.5,,,"CharacterGroundShadow shapes, building_shadow.png",P0,final,art-drop-02,
+fx_smoke_puff,fx,fx,64,64,0.5,0.5,,,smoke_puff.png,P0,final,art-drop-02,
+gnd_camp,ground,,1024,1024,0.5,0.5,,,"snow_ground_v2.png, snow_ground.png, snow_tile.png",P0,final,art-drop-02,"Periodic tile, 1024×1024 pixels at single scale."
+prp_buypad_active,decal,prp_camp,192,192,0.5,0.5,,,BuyPadNode shapes,P0,final,art-drop-02,Footprint 1.59 W × 1.21 D m.
+prp_buypad_locked,decal,prp_camp,192,192,0.5,0.5,,,BuyPadNode shapes,P0,final,art-drop-02,Footprint 1.59 W × 1.21 D m.
+prp_cookstation,station,prp_camp,192,192,0.5,0.15,,cook:4:8,CookStation shapes,P0,final,art-drop-02,Footprint 1.48 W × 1.25 D m.
+prp_cookstation_idle,station,prp_camp,192,192,0.5,0.15,,,CookStation shapes,P0,final,art-drop-02,Footprint 1.48 W × 1.25 D m.
+prp_counter_t1,station,prp_camp,192,192,0.5,0.15,,,ServeTable shapes,P0,final,art-drop-02,Footprint 1.46 W × 0.83 D m.
+prp_counter_t2,station,prp_camp,192,192,0.5,0.15,,,ServeTable shapes,P0,final,art-drop-02,Footprint 1.72 W × 0.83 D m.
+prp_pine_a,tree,prp_camp,128,176,0.5,0.06,,,pine_tree.png,P0,final,art-drop-02,2.6 m tall.
+prp_pine_b,tree,prp_camp,128,176,0.5,0.06,,,pine_tree.png,P0,final,art-drop-02,2.6 m tall.
+prp_pine_c,tree,prp_camp,128,176,0.5,0.06,,,pine_tree.png,P0,final,art-drop-02,2.6 m tall.
+prp_pine_stump,prop,prp_camp,64,64,0.5,0.15,,,tree shake/fell code,P0,final,art-drop-02,
+prp_rock_l_a,prop,prp_camp,128,128,0.5,0.15,,,rock.png,P0,final,art-drop-02,
+prp_rock_s_a,prop,prp_camp,64,64,0.5,0.15,,,rock.png,P0,final,art-drop-02,
+prp_rock_s_b,prop,prp_camp,64,64,0.5,0.15,,,rock.png,P0,final,art-drop-02,
+prp_sellpad,station,prp_camp,192,192,0.5,0.15,,,SellPadNode shapes,P0,final,art-drop-02,Footprint 1.46 W × 0.83 D m.
+res_cash_bill,resource,res_items,48,48,0.5,0.5,,,cash bill shapes (celebrateCash),P0,final,art-drop-02,
+res_fish_raw,resource,res_items,48,48,0.5,0.5,,,arctic_fish.png,P0,final,art-drop-02,
+res_fish_smoked,resource,res_items,48,48,0.5,0.5,,,arctic_fish.png,P0,final,art-drop-02,
+res_meat_cooked,resource,res_items,48,48,0.5,0.5,,,meat_cooked.png,P0,final,art-drop-02,
+res_meat_raw,resource,res_items,48,48,0.5,0.5,,,meat_raw.png,P0,final,art-drop-02,
+res_plank,resource,res_items,48,48,0.5,0.5,,,wood_bundle.png,P0,final,art-drop-02,
