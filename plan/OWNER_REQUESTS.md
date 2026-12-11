@@ -1,0 +1,11 @@
+# OWNER_REQUESTS (append-only, newest last; union-merged)
+
+Things only the owner can do (AUTOPILOT_RULES §6). One line each: what, why, what is blocked. Mark `[DONE]` when confirmed.
+
+## Owner-only checklist (status kept current by A)
+- [ ] 1. Apple: Paid Apps agreement, tax, banking; create App Store Connect app ("Polar Chief: Arctic Idle Camp", bundle `camera.whiteout-Idle`); 5 IAPs from `plan/STORE_LISTING.md`; privacy label from `plan/APP_PRIVACY_LABEL.md`; age rating; approve uploads; submit for review.
+- [ ] 2. AdMob: app, rewarded + interstitial units, GDPR + IDFA messages, app-ads.txt on developer site; send IDs to A.
+- [ ] 3. Firebase project (free); add `GoogleService-Info.plist`.
+- [ ] 4. Host `docs/privacy` and `docs/support` (GitHub Pages or Vercel free tier); send URLs.
+
+## Requests

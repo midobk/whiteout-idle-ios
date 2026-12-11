@@ -1,0 +1,11 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.blend binary
+*.wav binary
+*.m4a binary
+*.caf binary
+*.ttf binary
+plan/CHANGELOG_AGENTS.md merge=union
+plan/DECISIONS.md merge=union
+plan/OWNER_REQUESTS.md merge=union
