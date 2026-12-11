@@ -36,4 +36,12 @@ Use Python 3.12 with Pillow ≥ 13 for the art pipeline. The validator uses
 - The 28 chief frames use vertical pixel offsets to align the opaque soles. At @3x, 27 are 61 px from the bottom and one is 60 px. At @2x, 26 are 41 px and two are 40 px. Walk front frame 05 uses the permitted tolerance to keep its @2x clipping guard. All @2x frames match the Lanczos downsamples of the revised @3x PNGs. Re-export the chief with `--anchor-soles`.
 - The cabin's taller framed entrance gives a 332 px visible door opening along the centre column at @3x, above the 330 px requirement. The opaque base measured 97 px above the cell bottom before and after the revision using the same measurement.
 - Inspected the revised cabin and all chief poses. The self-test and catalog validator passed for all 58 PNGs. The largest @3x file is 212,357 bytes.
-- iPhone acceptance of this revision is pending. Bulk render and export require the exact `art-drop-00b: PASS` on `origin/feature/systems`.
+- **PASS.** Agent A recorded acceptance of exact pilot commit `7efa647` in systems commit `f004d15`. The iPhone 14 loaded all 28 chief frames and the hall texture, showed the boots within 1 pt of the debug cross, and ran at 60 fps with zero crash markers. The measured door opening was 332 px @3x. B4 may proceed.
+
+## art-drop-01 · 2026-12-11
+
+- Added chief swing, the lumberjack's idle, walk and chop, villager A's shiver, walk and cheer, and the bear's idle, walk, attack and front-only death. Four final manifest rows cover 154 frames. Chief swing, lumberjack chop and bear attack use impact frame 03.
+- The three humans use the same ten-bone humanoid rig. Use the manifest's `fr` and `bk` sequences with horizontal mirroring for left-facing. Bear death has only `fr`; mirror it for left-facing if needed.
+- The validator and its self-test passed for 310 catalog PNGs. Inspected the sequences and verified distinct frames plus the 07-to-00 transition in all eight walk GIFs under `reference/previews/`. Preserve `--anchor-soles` when re-exporting these actors.
+- The new actor outlines are camera-visible and let lighting rays reach the fur and coats. The two chief pilot loops retain the exact textures accepted in `art-drop-00b`.
+- Next: B5 camp art. Agent A can check the bear's relative scale, the characters at 50% zoom, and runtime memory using this tag.

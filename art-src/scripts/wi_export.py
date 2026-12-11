@@ -108,8 +108,8 @@ def export(args):
     if cell is None and 'cell_w' in row:
         cell = (int(row['cell_w']), int(row['cell_h']))
     geometry = profile(row['category'], cell)
-    if args.anchor_soles and row['category'] != 'character':
-        raise ValueError('--anchor-soles is only supported for character sprites')
+    if args.anchor_soles and row['category'] not in ('character', 'enemy'):
+        raise ValueError('--anchor-soles requires a character or enemy sprite')
     row.update(id=args.id, cell_w=geometry.width, cell_h=geometry.height, anchor_x=.5, anchor_y=geometry.anchor)
     if row['anims'] and not row['atlas']:
         raise ValueError('animated assets require a sprite atlas')
@@ -157,7 +157,7 @@ def main():
     parser.add_argument('--atlas')
     parser.add_argument('--dirs')
     parser.add_argument('--anims', help='name:frames:fps[:impact], separated by semicolons')
-    parser.add_argument('--anchor-soles', action='store_true', help='Align each character frame’s opaque sole to the anchor')
+    parser.add_argument('--anchor-soles', action='store_true', help='Align each frame’s opaque ground contact to the anchor')
     parser.add_argument('--replaces')
     parser.add_argument('--priority', choices=('P0', 'P1', 'P2'))
     parser.add_argument('--status', choices=('wip', 'pilot', 'final'))

@@ -1,3 +1,6 @@
 id,category,atlas,cell_w,cell_h,anchor_x,anchor_y,dirs,anims,replaces,priority,status,drop,notes
 bld_townhall_t1,building,bld_camp,384,384,0.5,0.08,,,cabin.png,P0,pilot,art-drop-00b,Footprint 3.55 W × 2.56 D m. Front-center anchor.
-chr_chief,character,chr_chief,128,128,0.5,0.16,"fr,bk",idle:6:8;walk:8:12,"chief.png, chief_idle.png, chief_walk_1.png, chief_walk_2.png",P0,pilot,art-drop-00b,"1.9 m. Export with --anchor-soles. At 24 fps, idle uses an 18-frame cycle and walk uses a 16-frame cycle."
+chr_chief,character,chr_chief,128,128,0.5,0.16,"fr,bk",idle:6:8;walk:8:12;swing:6:16.7:03,"chief.png, chief_idle.png, chief_walk_1.png, chief_walk_2.png",P0,final,art-drop-01,"1.9 m. Export with --anchor-soles. Two directions, swing impact frame 03."
+chr_lumberjack,character,chr_lumberjack,128,128,0.5,0.16,"fr,bk",idle:4:6;walk:8:12;chop:6:15:03,"worker.png, worker_walk_1.png, worker_walk_2.png, worker_carry_wood.png",P0,final,art-drop-01,1.8 m. Shared humanoid rig. Export with --anchor-soles. Chop impact frame 03.
+chr_villager_a,character,chr_villager_a,128,128,0.5,0.16,"fr,bk",idle:4:6;walk:8:12;cheer:4:10,worker.png (VillagerNode),P0,final,art-drop-01,1.7 m. Shared humanoid rig. Export with --anchor-soles.
+enm_bear,enemy,enm_bear,224,224,0.5,0.28,"fr,bk",idle:6:8;walk:8:10;attack:6:12:03;die:6:12,polar_bear.png,P0,final,art-drop-01,"2.6 m long, 1.3 m at shoulder. Export with --anchor-soles. Front-only die, use fr or mirror for left."
