@@ -136,6 +136,20 @@ final class ExpeditionPersistenceTests: XCTestCase {
         XCTAssertEqual(Set(a.guards.map(\.id)), ExpeditionRun.allowedGuardIDs)
     }
 
+    func test_sixRegionLayouts_haveDistinctRoutes() {
+        let seed = 4 * 7_919 + 41
+        let layouts = FrontierRegion.allCases.map { ExpeditionLayoutDescriptor.makeLayout(for: $0.id, seed: seed) }
+        for i in layouts.indices {
+            XCTAssertFalse(layouts[i].obstacles.isEmpty, "\(FrontierRegion.allCases[i].id) has no obstacles")
+            for j in layouts.indices where j > i {
+                XCTAssertNotEqual(layouts[i].obstacles, layouts[j].obstacles,
+                                  "\(FrontierRegion.allCases[i].id) and \(FrontierRegion.allCases[j].id) share a route")
+            }
+        }
+        let descriptors = FrontierRegion.allCases.map { ExpeditionLayoutDescriptor.descriptor(for: $0.id) }
+        XCTAssertEqual(Set(descriptors.map { "\($0)" }).count, 6, "six distinct biome descriptors")
+    }
+
     // MARK: Creation and gating (§5.5, §11 #7, #23)
 
     func test_freshSave_isCampOnly() {

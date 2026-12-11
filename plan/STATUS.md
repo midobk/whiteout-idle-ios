@@ -2,12 +2,17 @@
 
 ## Current
 - Branch: `feature/systems` (cut from `main` @ 2c30a07 after A0)
-- Current task: A3 Finish and verify M3 expeditions
-- Next: A4 Economy simulator and balance pass
+- Current task: A4 Economy simulator and balance pass
+- A3: **open**. Done: Economy(defaults:) and 24 persistence tests. M3 §11 is 10 PASS, 3 CODE, 14 OPEN; see `plan/M3_STATUS.md`. The device force-quit step is blocked. A will come back to the OPEN visual items.
+- Next: A5 Save-data safety (includes the open money-across-kill question from M3_STATUS)
 - Blockers: iPhone 14 unavailable since about 20:01 (OWNER_REQUESTS). VC-4 waits; independent work continues.
-- B pilot (`art-drop-00`): not yet tagged. ArtCatalog is ready for it.
+- B pilot (`art-drop-00`): not yet tagged; `origin/feature/art` exists.
 
-## Last green verification (A2, 2026-12-10)
+## Last green verification (A3 part 2, 2026-12-10)
+- VC-1: BUILD SUCCEEDED, 0 compiler warnings. VC-2: TEST SUCCEEDED, **102 tests**, 0 failures.
+- VC-3: autoplay and relaunch runs in M3_STATUS (#8, #9), 0 crash markers.
+
+## A2 verification (2026-12-10)
 - VC-1: BUILD SUCCEEDED, 0 compiler warnings (app target)
 - VC-2: TEST SUCCEEDED, **78 tests** (57 + 21 ArtCatalogTests), 0 failures
 - VC-3: `-resetSave 1` screenshot `plan/evidence/A2_artcatalog_sim.png` vs `A0_baseline_sim.png`: 0.90% of pixels differ by more than 24/255 (snowfall particles and pad pulse); the scene is otherwise identical.

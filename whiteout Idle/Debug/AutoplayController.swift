@@ -105,9 +105,14 @@ nonisolated final class AutoplayController {
             // opening: line up above it, then walk straight down.
             if let gate = w.expeditionExitGate {
                 let lineY = gate.y - 22
-                let lined = abs(w.chief.x - gate.x) < 24 && w.chief.y > lineY + 8
-                let exit = lined ? CGPoint(x: gate.x, y: lineY - 120) : CGPoint(x: gate.x, y: lineY + 90)
-                return (.expedition, exit, lined ? 0 : 12)
+                let aboveY = lineY + 90
+                if abs(w.chief.x - gate.x) < 24, w.chief.y > lineY + 8 {
+                    return (.expedition, CGPoint(x: gate.x, y: lineY - 120), 0)   // walk down through
+                }
+                if w.chief.y < aboveY - 12 {
+                    return (.expedition, CGPoint(x: w.chief.x, y: aboveY), 6)     // clear the posts first
+                }
+                return (.expedition, CGPoint(x: gate.x, y: aboveY), 12)           // line up above
             }
             return (.expedition, w.expeditionTarget, 24)
         }

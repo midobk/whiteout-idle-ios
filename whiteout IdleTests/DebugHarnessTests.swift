@@ -140,10 +140,14 @@ final class DebugHarnessTests: XCTestCase {
         var w = AutoplayWorld()
         w.mode = .expedition
         w.expeditionExitGate = CGPoint(x: 100, y: 0)
-        w.chief = CGPoint(x: 300, y: -200)
+        w.chief = CGPoint(x: 40, y: -10)   // beside a post, below the line
+        let up = AutoplayController.choose(w, allowSpending: true).1
+        XCTAssertEqual(up?.x, 40, "go straight up first so the posts never block")
+        XCTAssertGreaterThan(up?.y ?? -.infinity, 0)
+        w.chief = CGPoint(x: 300, y: 70)
         let approach = AutoplayController.choose(w, allowSpending: true).1
         XCTAssertEqual(approach?.x, 100)
-        XCTAssertGreaterThan(approach?.y ?? -.infinity, 0, "line up above the arch first")
+        XCTAssertGreaterThan(approach?.y ?? -.infinity, 0, "line up above the arch")
         w.chief = CGPoint(x: 100, y: 60)
         let exit = AutoplayController.choose(w, allowSpending: true).1
         XCTAssertLessThan(exit?.y ?? .infinity, -22, "then walk straight down through it")
