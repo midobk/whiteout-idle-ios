@@ -81,6 +81,19 @@ final class JoystickNode: SKNode {
         knob.lineWidth = 2
 
         super.init()
+        // A15 (art-drop-03): B's base/knob, sized to the legacy 112/52 pt
+        // visible diameters (their visible discs fill 90% of the cells).
+        if ArtCatalog.has("ui_joystick_base"), ArtCatalog.has("ui_joystick_knob") {
+            base.isHidden = true
+            knob.fillColor = .clear
+            knob.strokeColor = .clear
+            let baseArt = ArtCatalog.sprite("ui_joystick_base", fallback: "ui_joystick_base")
+            baseArt.size = CGSize(width: 124, height: 124)
+            addChild(baseArt)
+            let knobArt = ArtCatalog.sprite("ui_joystick_knob", fallback: "ui_joystick_knob")
+            knobArt.size = CGSize(width: 58, height: 58)
+            knob.addChild(knobArt)
+        }
         addChild(base)
         addChild(knob)
         alpha = 0
@@ -1034,7 +1047,7 @@ final class StationStatusNode: SKNode {
         card.fillColor = ArcadeColor.panel.withAlphaComponent(0.92)
         card.strokeColor = SKColor(white: 1, alpha: 0.28)
         card.lineWidth = 1.5
-        addChild(card)
+        addChild(ArtCatalog.skin(card, with: "ui_panel_9", size: CGSize(width: 144, height: 48)))
 
         let accentDot = SKShapeNode(circleOfRadius: 4)
         accentDot.fillColor = accent
@@ -1113,9 +1126,9 @@ private final class ResourcePillNode: SKNode {
         card.fillColor = ArcadeColor.panelLight.withAlphaComponent(0.96)
         card.strokeColor = SKColor(white: 1, alpha: 0.18)
         card.lineWidth = 1
-        addChild(card)
+        addChild(ArtCatalog.skin(card, with: "ui_pill_9", size: CGSize(width: 39, height: 20)))
 
-        icon.size = CGSize(width: 17, height: 15)
+        icon.size = Self.iconSize(imageName, square: false)
         icon.position = CGPoint(x: -9, y: 0)
         addChild(icon)
 
@@ -1132,7 +1145,13 @@ private final class ResourcePillNode: SKNode {
     func setIcon(_ imageName: String, square: Bool = false) {
         icon.texture = ArtCatalog.texture(ArtSpec.hudIconIDs[imageName] ?? imageName, fallback: imageName)
         icon.texture?.filteringMode = .linear
-        icon.size = square ? CGSize(width: 18, height: 18) : CGSize(width: 17, height: 15)
+        icon.size = Self.iconSize(imageName, square: square)
+    }
+
+    /// B's ico_* fill about 75% of a 64-pt cell; 22 pt shows a ~16 pt glyph.
+    private static func iconSize(_ imageName: String, square: Bool) -> CGSize {
+        if let id = ArtSpec.hudIconIDs[imageName], ArtCatalog.has(id) { return CGSize(width: 22, height: 22) }
+        return square ? CGSize(width: 18, height: 18) : CGSize(width: 17, height: 15)
     }
 }
 
@@ -1230,7 +1249,7 @@ final class CashHUD: SKNode {
         cashCard.strokeColor = SKColor(white: 1, alpha: 0.36)
         cashCard.lineWidth = 1
         cashCard.position.x = cardCenterX
-        addChild(cashCard)
+        addChild(ArtCatalog.skin(cashCard, with: "ui_pill_9", size: CGSize(width: 130, height: 38)))
 
         let cashKicker = SKLabelNode(text: "CASH")
         cashKicker.fontName = "AvenirNext-Heavy"
@@ -1241,8 +1260,15 @@ final class CashHUD: SKNode {
         cashKicker.position = CGPoint(x: cardCenterX - 36, y: 10)
         addChild(cashKicker)
 
-        let bill = makeBillNode()
-        bill.setScale(0.55)
+        let bill: SKNode
+        if ArtCatalog.has("ico_cash") {
+            let cashIcon = ArtCatalog.sprite("ico_cash", fallback: "ico_cash")
+            cashIcon.size = CGSize(width: 26, height: 26)
+            bill = cashIcon
+        } else {
+            bill = makeBillNode()
+            bill.setScale(0.55)
+        }
         bill.position = CGPoint(x: cardCenterX - 50, y: -4)
         addChild(bill)
 
@@ -1254,7 +1280,7 @@ final class CashHUD: SKNode {
         objectiveCard.strokeColor = SKColor(white: 1, alpha: 0.20)
         objectiveCard.lineWidth = 1
         objectiveCard.position = CGPoint(x: cardCenterX, y: -36)
-        addChild(objectiveCard)
+        addChild(ArtCatalog.skin(objectiveCard, with: "ui_pill_9", size: CGSize(width: 130, height: 30)))
 
         let objectiveDot = SKShapeNode(circleOfRadius: 2.5)
         objectiveDot.fillColor = ArcadeColor.padYellow
@@ -1279,7 +1305,7 @@ final class CashHUD: SKNode {
         resourcesCard.fillColor = ArcadeColor.panel.withAlphaComponent(0.91)
         resourcesCard.strokeColor = SKColor(white: 1, alpha: 0.20)
         resourcesCard.lineWidth = 1
-        resourceTray.addChild(resourcesCard)
+        resourceTray.addChild(ArtCatalog.skin(resourcesCard, with: "ui_pill_9", size: CGSize(width: 130, height: 30)))
         resourceTitleLabel.position = CGPoint(x: -55, y: 9)
         resourceTray.addChild(resourceTitleLabel)
         capacityLabel.position = CGPoint(x: 55, y: 9)
@@ -1298,7 +1324,7 @@ final class CashHUD: SKNode {
         healthCard.fillColor = ArcadeColor.panel.withAlphaComponent(0.91)
         healthCard.strokeColor = SKColor(white: 1, alpha: 0.20)
         healthCard.lineWidth = 1
-        healthTray.addChild(healthCard)
+        healthTray.addChild(ArtCatalog.skin(healthCard, with: "ui_pill_9", size: CGSize(width: 130, height: 18)))
         healthLabel.position = CGPoint(x: -56, y: 0)
         healthTray.addChild(healthLabel)
 

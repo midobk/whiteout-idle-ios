@@ -1089,6 +1089,22 @@ final class GameScene: SKScene {
     /// pad itself is out of view — the player always knows where the next
     /// upgrade is waiting.
     private func buildObjectiveArrow() {
+        // A15 (art-drop-03): B's arrow points down in its neutral rotation;
+        // +90° makes it point along +x like the chevron the code aims.
+        if ArtCatalog.has("ui_arrow_objective") {
+            let arrow = ArtCatalog.sprite("ui_arrow_objective", fallback: "ui_arrow_objective")
+            arrow.size = CGSize(width: 44, height: 44)
+            arrow.zRotation = .pi / 2
+            objectiveArrow.addChild(arrow)
+            objectiveArrow.zPosition = 45
+            objectiveArrow.alpha = 0
+            objectiveArrow.run(SKAction.repeatForever(SKAction.sequence([
+                SKAction.scale(to: 1.16, duration: 0.42),
+                SKAction.scale(to: 1.0, duration: 0.42)
+            ])))
+            camOverlay.addChild(objectiveArrow)
+            return
+        }
         let disc = SKShapeNode(circleOfRadius: 21)
         disc.fillColor = ArcadeColor.ink.withAlphaComponent(0.85)
         disc.strokeColor = SKColor(white: 1, alpha: 0.55)

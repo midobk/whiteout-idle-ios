@@ -190,6 +190,24 @@ final class HuntingHornNode: SKNode {
         container.position = .zero
         container.zPosition = 0
         addChild(container)
+        // A15 (art-drop-03): B's rewarded-ad button and ad glyph; the horn
+        // glyph and labels stay on top.
+        if let adButton = ArtCatalog.nineSlice("ui_btn_ad_9",
+                                               size: CGSize(width: HuntingHornNode.containerWidth,
+                                                            height: HuntingHornNode.containerHeight)) {
+            container.fillColor = .clear
+            container.strokeColor = .clear
+            adButton.zPosition = -0.5
+            addChild(adButton)
+            if ArtCatalog.has("ico_ad") {
+                let badge = ArtCatalog.sprite("ico_ad", fallback: "ico_ad")
+                badge.size = CGSize(width: 30, height: 30)
+                badge.position = CGPoint(x: HuntingHornNode.containerWidth / 2 - 18,
+                                         y: HuntingHornNode.containerHeight / 2 - 14)
+                badge.zPosition = 2
+                addChild(badge)
+            }
+        }
 
         // The horn icon sits at the top of the container, centered
         // horizontally. Its center is at y = 22 (container is 82pt tall

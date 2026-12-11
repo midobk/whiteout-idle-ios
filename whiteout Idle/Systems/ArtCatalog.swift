@@ -69,6 +69,42 @@ enum ArtCatalog {
         return node
     }
 
+    /// Nine-slice insets in points (manifest notes, art-drop-03).
+    static let nineSliceInsets: [String: CGFloat] = [
+        "ui_panel_9": 32, "ui_pill_9": 18,
+        "ui_btn_primary_9": 24, "ui_btn_secondary_9": 24, "ui_btn_ad_9": 24
+    ]
+
+    /// B's nine-slice at `size`. Cards shorter than both insets are drawn at
+    /// k× and scaled by 1/k so the corners shrink instead of distorting.
+    static func nineSlice(_ id: String, size: CGSize) -> SKNode? {
+        guard has(id), let inset = nineSliceInsets[id] else { return nil }
+        let texture = SKTexture(imageNamed: id)
+        texture.filteringMode = .linear
+        let cell = texture.size()
+        let sprite = SKSpriteNode(texture: texture)
+        sprite.centerRect = CGRect(x: inset / cell.width, y: inset / cell.height,
+                                   width: max(0.01, (cell.width - 2 * inset) / cell.width),
+                                   height: max(0.01, (cell.height - 2 * inset) / cell.height))
+        let k = max(1, (2 * inset + 2) / max(1, min(size.width, size.height)))
+        sprite.scale(to: CGSize(width: size.width * k, height: size.height * k))
+        let holder = SKNode()
+        holder.setScale(1 / k)
+        holder.addChild(sprite)
+        return holder
+    }
+
+    /// A15 (art-drop-03): swaps a legacy HUD card shape for B's nine-slice,
+    /// keeping its position, z and alpha. Returns the shape when no art ships.
+    static func skin(_ shape: SKShapeNode, with id: String, size: CGSize) -> SKNode {
+        guard let card = nineSlice(id, size: size) else { return shape }
+        card.position = shape.position
+        // Below the labels/icons that share the parent (sibling order is ignored).
+        card.zPosition = shape.zPosition - 0.5
+        card.alpha = shape.alpha * 0.96
+        return card
+    }
+
     @discardableResult
     static func applySpecGeometry(_ sprite: SKSpriteNode, id: String, category: ArtCategory) -> Bool {
         guard has(id) else { return false }
