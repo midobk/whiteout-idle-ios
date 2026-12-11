@@ -45,3 +45,10 @@ Use Python 3.12 with Pillow ≥ 13 for the art pipeline. The validator uses
 - The validator and its self-test passed for 310 catalog PNGs. Inspected the sequences and verified distinct frames plus the 07-to-00 transition in all eight walk GIFs under `reference/previews/`. Preserve `--anchor-soles` when re-exporting these actors.
 - The new actor outlines are camera-visible and let lighting rays reach the fur and coats. The two chief pilot loops retain the exact textures accepted in `art-drop-00b`.
 - Next: B5 camp art. Agent A can check the bear's relative scale, the characters at 50% zoom, and runtime memory using this tag.
+
+## art-drop-02 · 2026-12-11
+
+- Added 28 final P0 manifest rows and 38 imagesets for the camp buildings, stations, decals, trees, rocks, six carry items, two effects, and `gnd_camp`. Building and station footprint dimensions are in the manifest.
+- The eight furnace and four cookstation animation frames are distinct. Both station sequences are in `prp_camp`, including the `bld_furnace` variants. Resource sprites are in `res_items`.
+- Checked the taller mill, lodge, and kitchen entrances at the shared game scale. Their modelled openings are about 2.5 m. Inspected the periodic snow tile across all seams in `reference/previews/gnd_camp_3x3.png`.
+- Validator self-test and catalog validation passed for 385 PNGs. Largest @3x PNG: 229,371 bytes. Next: B6 interface, icons, and AppIcon.
