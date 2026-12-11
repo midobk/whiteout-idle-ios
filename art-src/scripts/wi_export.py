@@ -3,17 +3,64 @@
 import argparse
 import csv
 import re
+from io import BytesIO
 
-from PIL import Image, PngImagePlugin
+from PIL import Image, ImageChops, ImageFilter, PngImagePlugin
 
 from wi_common import ASSET_ID, CATALOG, FIELDS, INFO, SOURCE, catalog_location, frames, imageset, manifest, write_json
 from wi_geometry import PROFILES, cell_arg, profile
 
 
-def save_png(image, destination):
+FRAME_BUDGET = 250_000
+
+
+def encode_png(image):
+    # Cycles can leave arbitrary RGB under fully transparent pixels.
+    # Canonicalize those bytes without changing any visible pixel or alpha.
+    mask = image.getchannel('A').point([0] + [255] * 255)
+    clean = Image.new('RGBA', image.size)
+    clean.paste(image, mask=mask)
     srgb = PngImagePlugin.PngInfo()
     srgb.add(b'sRGB', b'\x00')
-    image.save(destination, pnginfo=srgb, optimize=True)
+    with BytesIO() as stream:
+        clean.save(stream, format='PNG', pnginfo=srgb, optimize=True)
+        return stream.getvalue()
+
+
+def finish_shadow(image):
+    """Keep the rendered catcher shape, tapering it into the transparent cell."""
+    alpha = image.getchannel('A')
+    model = alpha.point(lambda value: 255 if value >= 230 else 0)
+    model = model.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(1.25))
+    width, height = image.size
+    feather = max(1, round(min(width, height) * .094))
+
+    def ramp(size):
+        return bytes(round(255 * min(1, i / feather, (size - 1 - i) / feather) ** 2) for i in range(size))
+
+    x = Image.frombytes('L', (width, 1), ramp(width)).resize(image.size)
+    y = Image.frombytes('L', (1, height), ramp(height)).resize(image.size)
+    fade = ImageChops.multiply(x, y)
+    shadow = Image.new('RGBA', image.size, '#1E2A3A')
+    opacity = alpha.point(lambda value: min(104, round(value * .72)))
+    shadow.putalpha(ImageChops.multiply(opacity, fade))
+    return Image.composite(image, shadow, model)
+
+
+def fit_frame(image):
+    data = encode_png(image)
+    if len(data) <= FRAME_BUDGET:
+        return image, data
+    alpha = image.getchannel('A')
+    rgb = image.convert('RGB')
+    for step in (2, 4, 6, 8, 10, 12, 16):
+        lut = [min(255, round(value / step) * step) for value in range(256)]
+        candidate = rgb.point(lut * 3).convert('RGBA')
+        candidate.putalpha(alpha)
+        data = encode_png(candidate)
+        if len(data) <= FRAME_BUDGET:
+            return candidate, data
+    raise ValueError(f'frame exceeds the {FRAME_BUDGET:,}-byte PNG budget after color optimization')
 
 
 def export(args):
@@ -52,11 +99,14 @@ def export(args):
         imageset_path = base / f'{name}.imageset'
         write_json(imageset_path / 'Contents.json', imageset(name, geometry.single))
         if geometry.single:
-            save_png(image, imageset_path / f'{name}.png')
+            (imageset_path / f'{name}.png').write_bytes(encode_png(image))
         else:
-            save_png(image, imageset_path / f'{name}@3x.png')
+            if geometry.shadow:
+                image = finish_shadow(image)
+            image, data = fit_frame(image)
+            (imageset_path / f'{name}@3x.png').write_bytes(data)
             resized = image.resize((geometry.width * 2, geometry.height * 2), Image.Resampling.LANCZOS)
-            save_png(resized, imageset_path / f'{name}@2x.png')
+            (imageset_path / f'{name}@2x.png').write_bytes(encode_png(resized))
     rows = sorted([current for current in rows if current['id'] != args.id] + [row], key=lambda item: item['id'])
     csv_path = SOURCE / 'manifest.csv'
     draft = csv_path.with_suffix('.tmp')

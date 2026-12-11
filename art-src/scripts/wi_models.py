@@ -219,15 +219,16 @@ def chief(root):
             wave = math.sin(phase)
             stride = name == 'walk'
             body = pose['body']
-            body.location = (0, (.025 * abs(wave) if stride else .012 * (1 - math.cos(phase))), 0)
+            body.location = (0, (.085 * abs(wave) if stride else .012 * (1 - math.cos(phase))), 0)
             body.keyframe_insert('location', frame=index)
             for suffix, sign in [('L', 1), ('R', -1)]:
                 swing = sign * wave
+                crossing = sign * math.cos(phase)
                 for bone, angle in [
                     (f'hip.{suffix}', .63*swing if stride else 0),
-                    (f'shin.{suffix}', -.73*max(0,swing) if stride else 0),
+                    (f'shin.{suffix}', -.73*max(0,swing) - .11*max(0,crossing) if stride else 0),
                     (f'arm.{suffix}', -.49*swing if stride else .045*swing),
-                    (f'hand.{suffix}', .14*wave if stride else 0),
+                    (f'hand.{suffix}', .14*wave + .12*crossing if stride else 0),
                     ('head', .05*wave if stride else .025*wave),
                 ]:
                     part = pose[bone]
