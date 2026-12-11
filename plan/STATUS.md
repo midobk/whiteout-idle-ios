@@ -2,16 +2,17 @@
 
 ## Current
 - Branch: `feature/systems` (cut from `main` @ 2c30a07 after A0)
-- Current task (2026-12-11): A5 code **done** (0d97c80). The device step is still owed: on the iPhone, background, terminate and relaunch must keep the money exactly. A15 art drops 01-04 are in progress.
-- A5: SaveVault, restore on launch, and the clock-rollback guard are in. 130 tests pass, and the simulator `-corruptSave` fixture restores correctly. Device step pending (iPhone unavailable at 00:55).
-- A15 `art-drop-01` (1d271d8): merged, validator passes, wired (a0a7812): bear, lumberjack, villager A, chief swing. Spec-scale lineup and 50% silhouettes are in `plan/evidence/`. Verdict pending the VC-2/VC-3 rerun and device acceptance.
-- A15 `art-drop-02` (0952fc9): merged, validator passes, partly wired: pines a/b/c, rocks, carry items, fire pit cold/lit, smoke, buy pad, sell table, counters t1/t2. Not wired yet: `prp_cookstation`, `fx_shadow_blob`, `res_cash_bill`, `prp_buypad_locked`. Verdict pending.
-- A15 `art-drop-03` (7438766) and `art-drop-04` (da6d2f4): not merged yet.
+- Current task (2026-12-11 ~11:30): A15 drops 01-04 are all merged and wired, and pass on the simulator (ART_FEEDBACK). The A7 core (AudioDirector) shipped with drop 04. A5 code is done; its device step is still owed.
+- A5: SaveVault, restore on launch, and the clock-rollback guard are in (0d97c80). The simulator `-corruptSave` fixture restores correctly (`save_restored sequence=5 keys=14`). **Device step pending**: on the iPhone, background, terminate and relaunch must keep the money exactly.
+- A15: drop 01 wired in a0a7812; drop 02 in b045f91 and 2fc61f1; drop 03 in cd92157; drop 04 in 52a7d62. The latest VC-2 is **137 tests, 0 failures**. The latest VC-3 is 0 crashes, 60 fps, 171 MB, 0 missing-audio lines. **Device VC-4 is pending for all four drops.**
 - A3: device force-quit check **PASS**. A4 **done**. `art-drop-00b` **PASS**.
-- **Blockers (2026-12-11 ~01:50):**
-  1. **The disk is full**: 163 MB free of 460 GB. Runs and builds now fail with ENOSPC. A's own scratch is about 3 GB (private simulator set 1.8 GB in the job tmp folder; `build-sim` 653 MB, `build-mac` 336 MB, `build-device` 227 MB in the worktree, all git-ignored). Deleting needs owner approval (OWNER_REQUESTS).
-  2. **Shared simulator conflict**: another tool (a MiniMax Code session in `whiteout Idle/.worktrees/reimagine`) terminates and reinstalls `camera.whiteout-Idle` on the booted `WI-iPhone` in a loop. That killed A's runs and replaced A's build. A left it alone, and created a private simulator in a separate device set (job tmp), so the other tool's `booted` commands never see A's device. A's 01:05 reboot of `WI-iPhone` happened before A knew the other tool was there.
-  3. **iPhone 14 unavailable** since about 00:55. This blocks A5's device step and device acceptance of drops 01-04.
+- **How A tests now.** A uses a private simulator (`WI-A-iPhone`, iPhone 17 Pro Max, iOS 26.3) in a separate device set under the job tmp folder, which `booted` lookups never see.
+  - VC-2: `xcodebuild test` cannot target a custom set, so the app is built with `build-for-testing` and the hosted XCTest bundle is launched by injection (`libXCTestBundleInject`, `XCTestBundlePath`).
+  - VC-3: launches use `--stdout`/`--stderr` log files.
+- **Blockers (updated 2026-12-11 ~11:30):**
+  1. ~~Disk full~~: **resolved**. The owner freed space; 9.4 GiB was free at the last check. A deleted nothing.
+  2. **Shared simulator conflict** (unchanged): a MiniMax Code session in `whiteout Idle/.worktrees/reimagine` keeps terminating and reinstalling `camera.whiteout-Idle` on `WI-iPhone`. A does not touch that simulator or that worktree; A's 01:05 reboot of `WI-iPhone` happened before A knew it was there. All of A's runs use the private simulator.
+  3. **iPhone installs are not allowed** (owner, 2026-12-11): the phone runs the owner's demo, and every build of this app shares the bundle id `camera.whiteout-Idle`, so any install would replace the demo. No isolated phone test build exists. This blocks A5's device step and device VC-4 for drops 01-04, until the owner approves an install or provides an isolated build.
 - Owner save note: between two of A's device runs on 2026-12-10, the OPEN FRONTIER pad on the owner's Ch57 save went from 0 to fully paid (57,268,471,850 moved from cash into the pad), and the chief stood on the pad. A's launches had no autoplay or input, so this came from someone playing on the phone. The frontier itself unlocks after the Aurora Basin trial (caches 0/3, guards 0/2). Nothing was lost: fstep stays 639.
 
 ## Last green verification (A4 part 2 + A15 pilot, 2026-12-10)

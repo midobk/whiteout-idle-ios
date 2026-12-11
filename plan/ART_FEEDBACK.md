@@ -39,3 +39,55 @@ Checked 2026-12-10 by A on `feature/systems` (merge 7850a5e). Pilot set complete
 - **Not shown on device:** `bld_townhall_t1` stays off screen, because the owner's Ch57 save has a higher-tier hall. Its base was checked on the simulator, and its texture loads on device.
 
 Device screenshots now come from `-snapshot N`. It writes 5 `drawHierarchy` frames to the app's Documents, and `devicectl device copy from` pulls them off the phone (DEBUG only).
+
+## Drops 01-04 (2026-12-11, A): simulator PASS, device VC-4 pending
+Tags were checked against the hashes the owner gave: `art-drop-01` 1d271d8, `art-drop-02` 0952fc9, `art-drop-03` 7438766, `art-drop-04` da6d2f4. Each was merged with `--no-ff` (merges 2d46965, a7256d9, 49df2dc, e7205e5), and `wi_validate.py` printed "Art validation passed." after each merge. A did not edit any art.
+
+Runtime checks ran on A's private iPhone 17 Pro Max simulator (iOS 26.3) with synthetic `-startChapter` fixtures. These are the latest numbers per drop. Every drop asks for nothing from B.
+
+| Drop | Wiring commits | VC-2 | VC-3 (Ch2 autoplay ×4, 60 s) |
+|---|---|---|---|
+| 01 | a0a7812 | 130 / 0 failures | 0 crashes |
+| 02 | b045f91, 2fc61f1 | 130 / 0 failures | 0 crashes, mem 169-184 MB |
+| 03 | cd92157 | 130 / 0 failures | 0 crashes, fps 58.6-59.8, mem 167 MB |
+| 04 | 52a7d62 | 137 / 0 failures | 0 crashes, 0 missing-audio lines, 60 fps, mem 171 MB |
+
+**Device VC-4 is pending for all four drops.** That covers bear-relative scale, the 50% silhouette and memory on the iPhone 14. The owner asked A not to install over the running phone demo, and no isolated test build exists (same bundle id), so nothing here is a device PASS.
+
+### art-drop-01 (characters)
+- **Scale.** Heights are measured at @3x with alpha > 40:
+  - lumberjack 297 px = 0.952 of the chief (spec 0.947)
+  - villager A 268 px = 0.859 (spec 0.895)
+  - bear 384 px tall, 399 px wide
+- **Feet.** Soles sit within 1 px of the anchor: chief 60 vs 61, lumberjack 59, bear 187 vs 188.
+- **Evidence.** `A15_drop01_lineup_spec_scale.png` and `A15_drop01_silhouettes_50pct.png`.
+- **Note for later, not a blocker.** Villager A is about 4% short of spec (11 px @3x). At 50% the bear reads clearly, but the three humans share one rig and differ only by height and colour. P1 hats or props would help.
+
+### art-drop-02 (camp)
+Every P0 item is wired. D-010 records the placement choices:
+- fire pit, which stays cold when empty and loops `lit` while cooking
+- `prp_cookstation` stove beside it as the cooked-food pickup
+- pines a/b/c and rocks
+- carry items
+- sell table, counters t1/t2, buy pad active/locked
+- `res_cash_bill`
+- `fx_shadow_blob` under characters and bears
+
+Baked-shadow art no longer gets a second code shadow. Building collision now comes from the manifest footprints.
+- **Evidence.** `A15_drop02_camp_ch3_sim.png` and `A15_drop02_firepit_stove_sim.png`.
+
+### art-drop-03 (UI and app icon)
+- **Wired:**
+  - `ui_pill_9` / `ui_panel_9` nine-slices on the cash, objective, pack, health and station cards
+  - `ico_plank` / `ico_meat` / `ico_meal` / `ico_cash`
+  - joystick base and knob
+  - `ui_arrow_objective`, rotated +90° because it points down at neutral
+  - `ui_btn_ad_9` with `ico_ad` on the horn button
+- **App icon.** The compiled 120 px icon matches `AppIcon-1024`: mean absolute difference 1.6/1.1/1.0 per channel. The legacy `Assets.xcassets` AppIcon set has no images, so B's set is the one used.
+- **Not shown on screen.** The joystick only appears under a touch, and the simulator CLI cannot inject one.
+- **Not used yet.** `ui_btn_primary_9`, `ui_btn_secondary_9`, `ui_btn_close`, `ui_hand_hint`, `ico_gear`, `ico_shop`, `ico_lock`. Their screens are A6, A11 and A12, which aren't built yet.
+- **Evidence.** `A15_drop03_hud_sim.png`, `A15_drop03_camp_ch3_sim.png` and `A15_drop03_ui_sheet.png`.
+
+### art-drop-04 (audio)
+- **Wired.** All 16 effects and `amb_camp_loop` go through `AudioDirector` (D-011). All 17 files are in the app bundle.
+- **Not verified.** Loudness and mix by ear, and playback on the device.

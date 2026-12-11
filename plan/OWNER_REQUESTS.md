@@ -19,3 +19,9 @@ Things only the owner can do (AUTOPILOT_RULES §6). One line each: what, why, wh
   - If needed later: `build-sim` (653 MB) and `build-device` (227 MB). These would be rebuilt by the next build.
 - Reply "free A scratch" to let A delete the first two. Most of the disk is used by other things outside A's clone, which A won't touch.
 - Separately, a MiniMax Code session is driving the shared `WI-iPhone` simulator (see STATUS, Blockers). Tell A if one tool should wait for the other.
+- **Closed (2026-12-11 ~11:30):** the owner freed space, so nothing of A's was deleted.
+
+## 2026-12-11 (A): device acceptance needs an install decision
+- The device step of A5 (background, terminate and relaunch keep money) and device VC-4 for art drops 01-04 (bear scale, 50% silhouette, memory) both need A's build on the iPhone 14.
+- Every build shares the bundle id `camera.whiteout-Idle`, so installing would replace the running phone demo. A installs nothing until the owner either approves an in-place install, which keeps the save, or provides an isolated test build.
+
