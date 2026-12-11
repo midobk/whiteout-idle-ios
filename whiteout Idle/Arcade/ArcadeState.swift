@@ -578,7 +578,15 @@ enum Tuning {
 /// save keys; `frontierStep` begins at zero for players who already built the
 /// Grand Cabin, immediately giving them a meaningful next project.
 final class Economy {
-    static let shared = Economy()
+    static let shared = Economy(defaults: .standard)
+
+    /// The store every read and write goes through. Tests pass an isolated
+    /// `UserDefaults(suiteName:)`; the game uses `.standard` via `shared`.
+    private let defaults: UserDefaults
+
+    /// Nothing to tear down; skips the isolated-deinit hop whose iOS 18
+    /// back-deploy shim crashes the XCTest host (DECISIONS D-005).
+    nonisolated deinit {}
 
     private static let regionalScheduleVersion = 3
 
@@ -639,8 +647,8 @@ final class Economy {
     /// enter / return / claim) write this synchronously and call `save()`.
     private var expeditionState: ExpeditionPersistentState
 
-    private init() {
-        let defaults = UserDefaults.standard
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
         money = defaults.integer(forKey: moneyKey)
         let storedStep = min(max(0, defaults.integer(forKey: stepKey)), Tuning.steps.count)
         let storedPaid = max(0, defaults.integer(forKey: paidKey))
@@ -1568,7 +1576,6 @@ final class Economy {
     }
 
     private func save() {
-        let defaults = UserDefaults.standard
         lastActiveAt = Date()
         defaults.set(money, forKey: moneyKey)
         defaults.set(step, forKey: stepKey)
