@@ -50,6 +50,25 @@ enum ArtCatalog {
     /// A15: once B's image for `id` ships, the sprite takes the manifest cell
     /// size and anchor (ASSET_SPEC §5) so feet/bases sit on the node origin.
     /// Without the art it keeps the legacy size/anchor and returns false.
+    /// A15: B's sprite at its manifest cell and anchor when the art ships
+    /// (optionally scaled uniformly to `artWidth` pt for decor that keeps a
+    /// legacy footprint), otherwise the legacy image at its legacy geometry.
+    static func specSprite(_ id: String, category: ArtCategory, fallback: String,
+                           legacySize: CGSize, legacyAnchor: CGPoint = CGPoint(x: 0.5, y: 0.5),
+                           artWidth: CGFloat? = nil) -> SKSpriteNode {
+        let node = sprite(id, fallback: fallback)
+        if has(id) {
+            let scale = artWidth.map { $0 / category.cell.width } ?? 1
+            node.size = CGSize(width: category.cell.width * scale, height: category.cell.height * scale)
+            node.anchorPoint = category.anchor
+        } else {
+            node.size = legacySize
+            node.anchorPoint = legacyAnchor
+        }
+        node.texture?.filteringMode = .linear
+        return node
+    }
+
     @discardableResult
     static func applySpecGeometry(_ sprite: SKSpriteNode, id: String, category: ArtCategory) -> Bool {
         guard has(id) else { return false }

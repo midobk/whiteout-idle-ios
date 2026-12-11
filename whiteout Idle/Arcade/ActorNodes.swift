@@ -18,11 +18,11 @@ final class TreeNode: SKNode {
     private(set) var standing = true
 
     override init() {
-        sprite = ArtCatalog.sprite("prp_pine_a", fallback: "pine_tree")
         let variation = CGFloat.random(in: 0...22)
-        sprite.size = CGSize(width: 96 + variation, height: 112 + variation)
-        sprite.anchorPoint = CGPoint(x: 0.5, y: 0.06)
-        sprite.texture?.filteringMode = .linear
+        sprite = ArtCatalog.specSprite(ArtSpec.pineVariant(Int.random(in: 0...2)), category: .tree,
+                                       fallback: "pine_tree",
+                                       legacySize: CGSize(width: 96 + variation, height: 112 + variation),
+                                       legacyAnchor: CGPoint(x: 0.5, y: 0.06))
         groundShadow = CharacterGroundShadow(size: CGSize(width: 90, height: 24), strength: 0.88)
 
         super.init()

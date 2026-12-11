@@ -575,10 +575,10 @@ enum BiomePropBuilder {
     private static func frostwoodProp(variant: Int, accent: SIMDColorComponents) -> SKNode {
         switch variant {
         case 0, 2:
-            let tree = ArtCatalog.sprite("prp_pine_a", fallback: "pine_tree")
-            tree.size = CGSize(width: 64 + CGFloat(variant * 6),
-                                height: 76 + CGFloat(variant * 6))
-            tree.anchorPoint = CGPoint(x: 0.5, y: 0.08)
+            let tree = ArtCatalog.specSprite(ArtSpec.pineVariant(variant), category: .tree, fallback: "pine_tree",
+                                             legacySize: CGSize(width: 64 + CGFloat(variant * 6), height: 76 + CGFloat(variant * 6)),
+                                             legacyAnchor: CGPoint(x: 0.5, y: 0.08),
+                                             artWidth: (64 + CGFloat(variant * 6)) * 1.33)
             tree.alpha = 0.86
             return tree
         case 1:
@@ -600,9 +600,9 @@ enum BiomePropBuilder {
             track.strokeColor = .clear
             return track
         default:
-            let rock = ArtCatalog.sprite("prp_rock_l_a", fallback: "rock")
-            rock.size = CGSize(width: 38, height: 32)
-            rock.anchorPoint = CGPoint(x: 0.5, y: 0.10)
+            let rock = ArtCatalog.specSprite(ArtSpec.smallRockVariants[1 % 2], category: .smallProp, fallback: "rock",
+                                             legacySize: CGSize(width: 38, height: 32),
+                                             legacyAnchor: CGPoint(x: 0.5, y: 0.10), artWidth: 38 * 1.4)
             rock.alpha = 0.85
             return rock
         }
@@ -626,9 +626,9 @@ enum BiomePropBuilder {
             shard.lineWidth = 1.6
             return shard
         case 2:
-            let rock = ArtCatalog.sprite("prp_rock_l_a", fallback: "rock")
-            rock.size = CGSize(width: 44, height: 36)
-            rock.anchorPoint = CGPoint(x: 0.5, y: 0.10)
+            let rock = ArtCatalog.specSprite(ArtSpec.smallRockVariants[2 % 2], category: .smallProp, fallback: "rock",
+                                             legacySize: CGSize(width: 44, height: 36),
+                                             legacyAnchor: CGPoint(x: 0.5, y: 0.10), artWidth: 44 * 1.4)
             rock.alpha = 0.82
             return rock
         case 3:
@@ -686,9 +686,9 @@ enum BiomePropBuilder {
             glow.strokeColor = .clear
             return glow
         default:
-            let rock = ArtCatalog.sprite("prp_rock_l_a", fallback: "rock")
-            rock.size = CGSize(width: 36, height: 30)
-            rock.anchorPoint = CGPoint(x: 0.5, y: 0.10)
+            let rock = ArtCatalog.specSprite(ArtSpec.smallRockVariants[3 % 2], category: .smallProp, fallback: "rock",
+                                             legacySize: CGSize(width: 36, height: 30),
+                                             legacyAnchor: CGPoint(x: 0.5, y: 0.10), artWidth: 36 * 1.4)
             rock.alpha = 0.78
             return rock
         }
@@ -697,10 +697,10 @@ enum BiomePropBuilder {
     private static func whiteoutRidgeProp(variant: Int, accent: SIMDColorComponents) -> SKNode {
         switch variant {
         case 0, 1, 2:
-            let tree = ArtCatalog.sprite("prp_pine_a", fallback: "pine_tree")
-            tree.size = CGSize(width: 56 + CGFloat(variant * 5),
-                                height: 70 + CGFloat(variant * 5))
-            tree.anchorPoint = CGPoint(x: 0.5, y: 0.08)
+            let tree = ArtCatalog.specSprite(ArtSpec.pineVariant(variant), category: .tree, fallback: "pine_tree",
+                                             legacySize: CGSize(width: 56 + CGFloat(variant * 5), height: 70 + CGFloat(variant * 5)),
+                                             legacyAnchor: CGPoint(x: 0.5, y: 0.08),
+                                             artWidth: (56 + CGFloat(variant * 5)) * 1.33)
             tree.color = SKColor(red: accent.red, green: accent.green, blue: accent.blue, alpha: 1)
             tree.colorBlendFactor = 0.65
             tree.alpha = 0.78
@@ -712,9 +712,9 @@ enum BiomePropBuilder {
             drift.lineWidth = 1
             return drift
         default:
-            let rock = ArtCatalog.sprite("prp_rock_l_a", fallback: "rock")
-            rock.size = CGSize(width: 32, height: 26)
-            rock.anchorPoint = CGPoint(x: 0.5, y: 0.10)
+            let rock = ArtCatalog.specSprite(ArtSpec.smallRockVariants[4 % 2], category: .smallProp, fallback: "rock",
+                                             legacySize: CGSize(width: 32, height: 26),
+                                             legacyAnchor: CGPoint(x: 0.5, y: 0.10), artWidth: 32 * 1.4)
             rock.alpha = 0.72
             return rock
         }
@@ -749,9 +749,9 @@ enum BiomePropBuilder {
             crystal.lineWidth = 1.2
             return crystal
         case 3:
-            let rock = ArtCatalog.sprite("prp_rock_l_a", fallback: "rock")
-            rock.size = CGSize(width: 38, height: 32)
-            rock.anchorPoint = CGPoint(x: 0.5, y: 0.10)
+            let rock = ArtCatalog.specSprite(ArtSpec.smallRockVariants[5 % 2], category: .smallProp, fallback: "rock",
+                                             legacySize: CGSize(width: 38, height: 32),
+                                             legacyAnchor: CGPoint(x: 0.5, y: 0.10), artWidth: 38 * 1.4)
             rock.alpha = 0.78
             return rock
         default:
@@ -798,9 +798,9 @@ enum BiomePropBuilder {
             star.lineWidth = 0.8
             return star
         case 3:
-            let rock = ArtCatalog.sprite("prp_rock_l_a", fallback: "rock")
-            rock.size = CGSize(width: 38, height: 30)
-            rock.anchorPoint = CGPoint(x: 0.5, y: 0.10)
+            let rock = ArtCatalog.specSprite(ArtSpec.smallRockVariants[6 % 2], category: .smallProp, fallback: "rock",
+                                             legacySize: CGSize(width: 38, height: 30),
+                                             legacyAnchor: CGPoint(x: 0.5, y: 0.10), artWidth: 38 * 1.4)
             rock.alpha = 0.7
             return rock
         default:

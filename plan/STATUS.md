@@ -2,11 +2,17 @@
 
 ## Current
 - Branch: `feature/systems` (cut from `main` @ 2c30a07 after A0)
-- Current task: A4 **done**. All BALANCE rules are met, including the real-time core camp at 17.7 min (`-timeScale 1`, simulator). Next: A5 Save-data safety.
-- A3: device force-quit check **PASS** (M3_STATUS, Device). M3 §11 is 10 PASS, 4 CODE, 13 OPEN (visual items).
-- A15 pilot: `art-drop-00` CHANGES, then `art-drop-00b` **PASS** (merged). The chief's feet sit 1 pt above the cross on the iPhone 14 (ART_FEEDBACK). B may start the bulk render.
+- Current task (2026-12-11): A5 code **done** (0d97c80). The device step is still owed: on the iPhone, background, terminate and relaunch must keep the money exactly. A15 art drops 01-04 are in progress.
+- A5: SaveVault, restore on launch, and the clock-rollback guard are in. 130 tests pass, and the simulator `-corruptSave` fixture restores correctly. Device step pending (iPhone unavailable at 00:55).
+- A15 `art-drop-01` (1d271d8): merged, validator passes, wired (a0a7812): bear, lumberjack, villager A, chief swing. Spec-scale lineup and 50% silhouettes are in `plan/evidence/`. Verdict pending the VC-2/VC-3 rerun and device acceptance.
+- A15 `art-drop-02` (0952fc9): merged, validator passes, partly wired: pines a/b/c, rocks, carry items, fire pit cold/lit, smoke, buy pad, sell table, counters t1/t2. Not wired yet: `prp_cookstation`, `fx_shadow_blob`, `res_cash_bill`, `prp_buypad_locked`. Verdict pending.
+- A15 `art-drop-03` (7438766) and `art-drop-04` (da6d2f4): not merged yet.
+- A3: device force-quit check **PASS**. A4 **done**. `art-drop-00b` **PASS**.
+- **Blockers (2026-12-11 ~01:50):**
+  1. **The disk is full**: 163 MB free of 460 GB. Runs and builds now fail with ENOSPC. A's own scratch is about 3 GB (private simulator set 1.8 GB in the job tmp folder; `build-sim` 653 MB, `build-mac` 336 MB, `build-device` 227 MB in the worktree, all git-ignored). Deleting needs owner approval (OWNER_REQUESTS).
+  2. **Shared simulator conflict**: another tool (a MiniMax Code session in `whiteout Idle/.worktrees/reimagine`) terminates and reinstalls `camera.whiteout-Idle` on the booted `WI-iPhone` in a loop. That killed A's runs and replaced A's build. A left it alone, and created a private simulator in a separate device set (job tmp), so the other tool's `booted` commands never see A's device. A's 01:05 reboot of `WI-iPhone` happened before A knew the other tool was there.
+  3. **iPhone 14 unavailable** since about 00:55. This blocks A5's device step and device acceptance of drops 01-04.
 - Owner save note: between two of A's device runs on 2026-12-10, the OPEN FRONTIER pad on the owner's Ch57 save went from 0 to fully paid (57,268,471,850 moved from cash into the pad), and the chief stood on the pad. A's launches had no autoplay or input, so this came from someone playing on the phone. The frontier itself unlocks after the Aurora Basin trial (caches 0/3, guards 0/2). Nothing was lost: fstep stays 639.
-- Blockers: none. The iPhone is intermittent: it was available, then unavailable for a few minutes, then available again.
 
 ## Last green verification (A4 part 2 + A15 pilot, 2026-12-10)
 - VC-1: BUILD SUCCEEDED (simulator + generic iOS device), 0 compiler warnings. VC-2: see commit body.

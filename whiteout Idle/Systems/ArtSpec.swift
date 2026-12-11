@@ -144,6 +144,11 @@ nonisolated enum ArtSpec {
         "\(asset)_idle_fr_00"
     }
 
+    /// B ships three pine variants (art-drop-02); legacy art has one.
+    static let pineVariants = ["prp_pine_a", "prp_pine_b", "prp_pine_c"]
+    static func pineVariant(_ seed: Int) -> String { pineVariants[abs(seed) % pineVariants.count] }
+    static let smallRockVariants = ["prp_rock_s_a", "prp_rock_s_b"]
+
     /// Building tiers: project level 1 → t1, 2-3 → t2, 4+ → t3.
     static func buildingTier(level: Int) -> Int {
         level >= 4 ? 3 : (level >= 2 ? 2 : 1)

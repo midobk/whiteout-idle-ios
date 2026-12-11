@@ -69,6 +69,13 @@ final class CarryItemNode: SKNode {
 
     /// Planks are procedural (crisp at any size); meat uses the art assets.
     static func makeVisual(kind: CarryKind) -> SKNode {
+        // A15 (art-drop-02): B's 48-pt res_* items replace the procedural
+        // plank and plated fish; stack spacing is unchanged (ASSET_SPEC §5).
+        let artID = ArtSpec.resourceID(for: kind)
+        if ArtCatalog.has(artID) {
+            return ArtCatalog.specSprite(artID, category: .carryItem, fallback: artID,
+                                         legacySize: ArtCategory.carryItem.cell)
+        }
         switch kind {
         case .plank:
             let group = SKNode()

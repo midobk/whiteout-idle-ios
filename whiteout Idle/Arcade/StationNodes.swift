@@ -114,11 +114,21 @@ final class SellPadNode: SKNode {
     override init() {
         super.init()
 
-        let pad = SKShapeNode(rectOf: CGSize(width: 104, height: 74), cornerRadius: 16)
-        pad.fillColor = ArcadeColor.padYellow
-        pad.strokeColor = SKColor(white: 1, alpha: 0.9)
-        pad.lineWidth = 4
-        addChild(pad)
+        // A15 (art-drop-02): B's sell table replaces the yellow pad; the
+        // SELL label and bobbing arrow stay as the readable affordance.
+        let hasArt = ArtCatalog.has("prp_sellpad")
+        if hasArt {
+            let table = ArtCatalog.specSprite("prp_sellpad", category: .station, fallback: "prp_sellpad",
+                                              legacySize: ArtCategory.station.cell)
+            table.position = CGPoint(x: 0, y: 6)
+            addChild(table)
+        } else {
+            let pad = SKShapeNode(rectOf: CGSize(width: 104, height: 74), cornerRadius: 16)
+            pad.fillColor = ArcadeColor.padYellow
+            pad.strokeColor = SKColor(white: 1, alpha: 0.9)
+            pad.lineWidth = 4
+            addChild(pad)
+        }
 
         let arrowPath = CGMutablePath()
         arrowPath.move(to: CGPoint(x: -12, y: -4))
@@ -128,7 +138,7 @@ final class SellPadNode: SKNode {
         arrow.strokeColor = ArcadeColor.ink
         arrow.lineWidth = 5
         arrow.lineCap = .round
-        arrow.position = CGPoint(x: 0, y: 14)
+        arrow.position = CGPoint(x: 0, y: hasArt ? 128 : 14)
         addChild(arrow)
         arrow.run(SKAction.repeatForever(SKAction.sequence([
             SKAction.moveBy(x: 0, y: 5, duration: 0.4),
@@ -138,9 +148,19 @@ final class SellPadNode: SKNode {
         let label = SKLabelNode(text: "SELL")
         label.fontName = "AvenirNext-Heavy"
         label.fontSize = 17
-        label.fontColor = ArcadeColor.ink
+        label.fontColor = hasArt ? .white : ArcadeColor.ink
         label.verticalAlignmentMode = .center
         label.position = CGPoint(x: 0, y: -14)
+        if hasArt {
+            let chip = SKShapeNode(rectOf: CGSize(width: 62, height: 26), cornerRadius: 9)
+            chip.fillColor = ArcadeColor.ink.withAlphaComponent(0.82)
+            chip.strokeColor = ArcadeColor.padYellow
+            chip.lineWidth = 2
+            chip.position = label.position
+            chip.zPosition = 1
+            addChild(chip)
+            label.zPosition = 2
+        }
         addChild(label)
     }
 
@@ -187,11 +207,24 @@ final class BuyPadNode: SKNode {
 
         super.init()
 
-        let backdrop = SKShapeNode(rectOf: padSize, cornerRadius: 14)
-        backdrop.fillColor = SKColor(white: 1, alpha: 0.20)
-        backdrop.strokeColor = ArcadeColor.ink.withAlphaComponent(0.22)
-        backdrop.lineWidth = 2
-        addChild(backdrop)
+        // A15 (art-drop-02): B's pad decal replaces the dashed square; the
+        // progress fill shrinks to the decal's plate (about 98 × 58 pt).
+        let hasArt = ArtCatalog.has("prp_buypad_active")
+        if hasArt {
+            let decal = ArtCatalog.specSprite("prp_buypad_active", category: .station, fallback: "prp_buypad_active",
+                                              legacySize: ArtCategory.station.cell)
+            decal.anchorPoint = CGPoint(x: 0.5, y: 0.5)
+            decal.zPosition = -1
+            addChild(decal)
+            fill.size = CGSize(width: 96, height: 56)
+            fill.position = CGPoint(x: 0, y: -27)
+        } else {
+            let backdrop = SKShapeNode(rectOf: padSize, cornerRadius: 14)
+            backdrop.fillColor = SKColor(white: 1, alpha: 0.20)
+            backdrop.strokeColor = ArcadeColor.ink.withAlphaComponent(0.22)
+            backdrop.lineWidth = 2
+            addChild(backdrop)
+        }
         addChild(fill)
 
         let border = CGPath(roundedRect: CGRect(x: -padSize.width / 2, y: -padSize.height / 2,
@@ -201,7 +234,7 @@ final class BuyPadNode: SKNode {
         dashed.strokeColor = SKColor(white: 1, alpha: 0.98)
         dashed.lineWidth = 4.5
         dashed.lineCap = .round
-        addChild(dashed)
+        if !hasArt { addChild(dashed) }
 
         buildLabel.verticalAlignmentMode = .center
         buildLabel.position = CGPoint(x: 0, y: 34)
@@ -276,10 +309,28 @@ final class CookStation: SKNode {
     private var cookedPile: [(visual: SKNode, kind: CarryKind)] = []
     private var cookDuration: TimeInterval = Tuning.cookSeconds
     private var cookedPileCapacity = Tuning.cookedPileMax
-    private let slotOffsets: [CGPoint] = [
+    private var slotOffsets: [CGPoint] = [
         CGPoint(x: -34, y: 52), CGPoint(x: -12, y: 62),
         CGPoint(x: 12, y: 62), CGPoint(x: 34, y: 52)
     ]
+    private weak var furnaceSprite: SKSpriteNode?
+    private var furnaceAnimator: SpriteAnimator?
+    private var smokeY: CGFloat = 120
+    private var isLit = false
+
+    /// Cold pit when every slot is empty, the lit loop while anything cooks.
+    private func refreshFire() {
+        guard let furnaceAnimator, let furnaceSprite else { return }
+        let lit = slots.contains { $0.visual != nil }
+        guard lit != isLit else { return }
+        isLit = lit
+        if lit {
+            furnaceAnimator.playLoop("lit")
+        } else {
+            furnaceSprite.removeAllActions()
+            furnaceSprite.texture = ArtCatalog.texture("bld_furnace_cold", fallback: "furnace")
+        }
+    }
 
     var cookedCount: Int { cookedPile.count }
 
@@ -290,10 +341,21 @@ final class CookStation: SKNode {
         shadow.position = CGPoint(x: 0, y: -8)
         addChild(shadow)
 
-        let furnace = ArtCatalog.sprite("bld_furnace_cold", fallback: "furnace")
-        furnace.size = CGSize(width: 150, height: 150)
-        furnace.anchorPoint = CGPoint(x: 0.5, y: 0.12)
+        let furnace = ArtCatalog.specSprite("bld_furnace_cold", category: .station, fallback: "furnace",
+                                            legacySize: CGSize(width: 150, height: 150),
+                                            legacyAnchor: CGPoint(x: 0.5, y: 0.12))
         addChild(furnace)
+        // A15 (art-drop-02): B's fire pit is cold when empty and plays the
+        // `lit` loop while anything cooks; food sits on the pit, not on top
+        // of the legacy stove.
+        if ArtCatalog.has("bld_furnace_cold") {
+            furnaceSprite = furnace
+            let animator = SpriteAnimator(sprite: furnace, asset: "bld_furnace")
+            furnaceAnimator = ArtCatalog.frames(asset: "bld_furnace", anim: "lit", dir: nil).isEmpty ? nil : animator
+            slotOffsets = [CGPoint(x: -30, y: 34), CGPoint(x: -10, y: 44),
+                           CGPoint(x: 14, y: 44), CGPoint(x: 34, y: 34)]
+            smokeY = 76
+        }
 
         let emitter = SKEmitterNode()
         emitter.particleTexture = ArtCatalog.texture("fx_smoke_puff", fallback: "smoke_puff")
@@ -308,7 +370,7 @@ final class CookStation: SKNode {
         emitter.particleScale = 0.09
         emitter.particleScaleSpeed = 0.09
         emitter.particleBlendMode = .add
-        emitter.position = CGPoint(x: 0, y: 120)
+        emitter.position = CGPoint(x: 0, y: smokeY)
         emitter.zPosition = 6
         addChild(emitter)
     }
@@ -340,6 +402,7 @@ final class CookStation: SKNode {
         raw.setScale(0.2)
         raw.run(SKAction.scale(to: finalScale, duration: 0.15))
         slots[index] = Slot(visual: raw, rawKind: rawKind, remaining: cookDuration)
+        refreshFire()
     }
 
     /// Ticks the grill; returns how many meals finished this frame.
@@ -356,6 +419,7 @@ final class CookStation: SKNode {
                 finished += 1
             }
         }
+        if finished > 0 { refreshFire() }
         return finished
     }
 
@@ -492,19 +556,23 @@ final class ServeTable: SKNode {
         self.capacity = max(1, capacity)
         super.init()
 
-        let counter = SKShapeNode(rectOf: CGSize(width: 120, height: 40), cornerRadius: 8)
-        counter.fillColor = isAnnex
-            ? SKColor(red: 0.42, green: 0.34, blue: 0.24, alpha: 1)
-            : SKColor(red: 0.55, green: 0.35, blue: 0.18, alpha: 1)
-        counter.strokeColor = SKColor(red: 0.32, green: 0.19, blue: 0.10, alpha: 1)
-        counter.lineWidth = 4
-        addChild(counter)
+        if let art = Self.counterArt(isAnnex ? "prp_counter_t2" : "prp_counter_t1") {
+            addChild(art)
+        } else {
+            let counter = SKShapeNode(rectOf: CGSize(width: 120, height: 40), cornerRadius: 8)
+            counter.fillColor = isAnnex
+                ? SKColor(red: 0.42, green: 0.34, blue: 0.24, alpha: 1)
+                : SKColor(red: 0.55, green: 0.35, blue: 0.18, alpha: 1)
+            counter.strokeColor = SKColor(red: 0.32, green: 0.19, blue: 0.10, alpha: 1)
+            counter.lineWidth = 4
+            addChild(counter)
 
-        let top = SKShapeNode(rectOf: CGSize(width: 112, height: 14), cornerRadius: 6)
-        top.fillColor = SKColor(red: 0.78, green: 0.56, blue: 0.32, alpha: 1)
-        top.strokeColor = .clear
-        top.position = CGPoint(x: 0, y: 14)
-        addChild(top)
+            let top = SKShapeNode(rectOf: CGSize(width: 112, height: 14), cornerRadius: 6)
+            top.fillColor = SKColor(red: 0.78, green: 0.56, blue: 0.32, alpha: 1)
+            top.strokeColor = .clear
+            top.position = CGPoint(x: 0, y: 14)
+            addChild(top)
+        }
 
         // Hanging sign with the meal icon.
         let post = SKSpriteNode(color: SKColor(red: 0.32, green: 0.19, blue: 0.10, alpha: 1),
@@ -526,6 +594,16 @@ final class ServeTable: SKNode {
     }
 
     required init?(coder aDecoder: NSCoder) { fatalError("init(coder:) not used") }
+
+    /// A15 (art-drop-02): B's counter, legs on the legacy counter's bottom
+    /// edge (y −20) so the meal stack (y 30+) sits on its top face.
+    private static func counterArt(_ id: String) -> SKSpriteNode? {
+        guard ArtCatalog.has(id) else { return nil }
+        let art = ArtCatalog.specSprite(id, category: .station, fallback: id, legacySize: ArtCategory.station.cell)
+        art.position = CGPoint(x: 0, y: -20)
+        art.zPosition = -1
+        return art
+    }
 
     private func layoutStock() {
         let firstVisibleIndex = max(0, stock.count - maxVisibleStockItems)
@@ -556,17 +634,21 @@ final class ServeTable: SKNode {
 
     private func makeAnnexVisual() -> SKNode {
         let annex = SKNode()
-        let counter = SKShapeNode(rectOf: CGSize(width: 120, height: 40), cornerRadius: 8)
-        counter.fillColor = SKColor(red: 0.42, green: 0.34, blue: 0.24, alpha: 1)
-        counter.strokeColor = SKColor(red: 0.25, green: 0.18, blue: 0.11, alpha: 1)
-        counter.lineWidth = 4
-        annex.addChild(counter)
+        if let art = Self.counterArt("prp_counter_t2") {
+            annex.addChild(art)
+        } else {
+            let counter = SKShapeNode(rectOf: CGSize(width: 120, height: 40), cornerRadius: 8)
+            counter.fillColor = SKColor(red: 0.42, green: 0.34, blue: 0.24, alpha: 1)
+            counter.strokeColor = SKColor(red: 0.25, green: 0.18, blue: 0.11, alpha: 1)
+            counter.lineWidth = 4
+            annex.addChild(counter)
 
-        let top = SKShapeNode(rectOf: CGSize(width: 112, height: 14), cornerRadius: 6)
-        top.fillColor = SKColor(red: 0.70, green: 0.52, blue: 0.31, alpha: 1)
-        top.strokeColor = .clear
-        top.position = CGPoint(x: 0, y: 14)
-        annex.addChild(top)
+            let top = SKShapeNode(rectOf: CGSize(width: 112, height: 14), cornerRadius: 6)
+            top.fillColor = SKColor(red: 0.70, green: 0.52, blue: 0.31, alpha: 1)
+            top.strokeColor = .clear
+            top.position = CGPoint(x: 0, y: 14)
+            annex.addChild(top)
+        }
 
         let post = SKSpriteNode(color: SKColor(red: 0.27, green: 0.19, blue: 0.12, alpha: 1),
                                 size: CGSize(width: 7, height: 56))

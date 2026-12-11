@@ -987,10 +987,11 @@ final class GameScene: SKScene {
                 let x = CGFloat(column) * 190 + CGFloat((row * 47) % 90) - 40
                 let y = CGFloat(row) * 175 + CGFloat((column * 31) % 70) - 30
                 guard abs(x) > 720 || y > 640 || y < -700 else { continue }
-                let tree = ArtCatalog.sprite("prp_pine_a", fallback: "pine_tree")
                 let variation = CGFloat((abs(row * 7 + column * 11) % 5)) * 9
-                tree.size = CGSize(width: 88 + variation, height: 102 + variation)
-                tree.anchorPoint = CGPoint(x: 0.5, y: 0.08)
+                let tree = ArtCatalog.specSprite(ArtSpec.pineVariant(row * 3 + column), category: .tree,
+                                                 fallback: "pine_tree",
+                                                 legacySize: CGSize(width: 88 + variation, height: 102 + variation),
+                                                 legacyAnchor: CGPoint(x: 0.5, y: 0.08))
                 tree.position = CGPoint(x: x, y: y)
                 tree.zPosition = zFor(y: y)
                 tree.name = "decoTree"
@@ -1071,10 +1072,11 @@ final class GameScene: SKScene {
             CGPoint(x: -330, y: fenceY - 520), CGPoint(x: 310, y: fenceY - 520)
         ]
         for (index, position) in rockPositions.enumerated() where !queueCorridor.contains(position) {
-            let rock = ArtCatalog.sprite("prp_rock_s_a", fallback: "rock")
             let size = CGFloat(50 + (index * 9) % 27)
-            rock.size = CGSize(width: size, height: size * 0.82)
-            rock.anchorPoint = CGPoint(x: 0.5, y: 0.12)
+            let rock = ArtCatalog.specSprite(ArtSpec.smallRockVariants[index % 2], category: .smallProp,
+                                             fallback: "rock",
+                                             legacySize: CGSize(width: size, height: size * 0.82),
+                                             legacyAnchor: CGPoint(x: 0.5, y: 0.12))
             rock.position = position
             rock.alpha = 0.84
             rock.zPosition = zFor(y: position.y)
@@ -4440,8 +4442,10 @@ final class GameScene: SKScene {
 
     private func spawnPoof(at point: CGPoint, count: Int) {
         for _ in 0..<count {
-            let puff = ArtCatalog.sprite("fx_smoke_puff", fallback: "smoke_puff")
-            puff.size = CGSize(width: 34, height: 34)
+            // fx_smoke_puff's 64-pt cell holds a soft puff with margin; 40 pt
+            // matches the legacy 34-pt puff's visible size.
+            let puff = ArtCatalog.specSprite("fx_smoke_puff", category: .fx, fallback: "smoke_puff",
+                                             legacySize: CGSize(width: 34, height: 34), artWidth: 40)
             puff.position = CGPoint(x: point.x + .random(in: -26...26),
                                     y: point.y + .random(in: -10...26))
             puff.alpha = 0.75
