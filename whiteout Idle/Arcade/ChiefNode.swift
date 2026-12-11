@@ -361,6 +361,10 @@ final class ChiefNode: SKNode {
     func swingAxe(onImpact: @escaping () -> Void) {
         guard !isBusySwinging else { return }
         isBusySwinging = true
+        if let artAnimator {
+            playArtSwing(artAnimator, onImpact: onImpact)
+            return
+        }
         axe.alpha = 1
         axeShown = true
         axe.zRotation = 0.9
@@ -380,6 +384,10 @@ final class ChiefNode: SKNode {
     func spinAttack(onImpact: @escaping () -> Void) {
         guard !isBusySwinging else { return }
         isBusySwinging = true
+        if let artAnimator {
+            playArtSwing(artAnimator, onImpact: onImpact)
+            return
+        }
         axe.alpha = 1
         axeShown = true
         let spin = SKAction.rotate(byAngle: -.pi * 2, duration: 0.30)
@@ -393,7 +401,16 @@ final class ChiefNode: SKNode {
         ]))
     }
 
+    /// A15 (art-drop-01): B's `swing` carries the axe; the hit lands on its
+    /// impact frame (03) instead of a fixed delay.
+    private func playArtSwing(_ animator: SpriteAnimator, onImpact: @escaping () -> Void) {
+        axe.alpha = 0
+        axeShown = false
+        animator.playOnce("swing", onImpact: onImpact) { [weak self] in self?.isBusySwinging = false }
+    }
+
     func setAxeVisible(_ visible: Bool) {
+        guard artAnimator == nil else { return }
         guard !isBusySwinging, visible != axeShown else { return }
         axeShown = visible
         axe.removeAllActions()

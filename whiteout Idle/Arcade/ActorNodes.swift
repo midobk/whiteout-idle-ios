@@ -165,6 +165,19 @@ final class BearNode: SKNode {
     private let threatLabel: SKLabelNode
     private var waddlePhase: CGFloat = .random(in: 0...6)
     private var gaitPaws: [SKShapeNode] = []
+    /// A15 (art-drop-01): B's `enm_bear` frames when they ship. Facing stays
+    /// with `bodyGroup.xScale`; the animator only picks fr/bk and the loop.
+    private var artAnimator: SpriteAnimator?
+    private var lastArtPosition: CGPoint?
+    /// The painted bear's feet sat about 32 pt below the node origin (the
+    /// shadow line); B's soles-anchored frames are placed on that same line
+    /// so gameplay distances and the strike line read unchanged.
+    static let artFootY: CGFloat = -32
+    /// How long the scene should let the death frames play before fading.
+    var deathAnimationDuration: TimeInterval {
+        guard artAnimator != nil, let die = ArtSpec.entries["enm_bear"]?.anim("die") else { return 0 }
+        return die.duration
+    }
 
     /// Approximate contact points under the four painted feet. Small matching
     /// paw caps extend below the single-piece bear artwork, giving the static
@@ -309,6 +322,12 @@ final class BearNode: SKNode {
         bearSprite.zPosition = 2
         bearSprite.texture?.filteringMode = .linear
         impactGroup.addChild(bearSprite)
+        if ArtCatalog.applySpecGeometry(bearSprite, id: ArtSpec.stillFrame("enm_bear"), category: .enemy) {
+            bearSprite.position = CGPoint(x: 0, y: Self.artFootY)
+            gaitPaws.forEach { $0.isHidden = true }
+            let animator = SpriteAnimator(sprite: bearSprite, asset: "enm_bear")
+            artAnimator = animator.isAvailable ? animator : nil
+        }
 
         // Directional orange slash lines sit just ahead of the painted muzzle.
         // Keeping them in `impactGroup` preserves facing, recoil, and lunge.
@@ -450,6 +469,7 @@ final class BearNode: SKNode {
         refreshThreatState(animated: true)
         setAttackTelegraph(visible: true, animated: false)
 
+        artAnimator?.playOnce("attack")
         let lungeDistance: CGFloat = isRaging ? 25 : 19
         let lunge = SKAction.group([
             SKAction.move(to: CGPoint(x: lungeDistance, y: 3), duration: 0.13),
@@ -519,6 +539,17 @@ final class BearNode: SKNode {
         // that existing signal produce a readable warning even before the scene
         // adopts the explicit attack API above.
         setThreatened(!moving)
+        if let artAnimator {
+            let previous = lastArtPosition ?? position
+            let step = max(1e-3, CGFloat(dt))
+            let velocity = moving
+                ? CGVector(dx: abs(position.x - previous.x) / step, dy: (position.y - previous.y) / step)
+                : .zero
+            lastArtPosition = position
+            if !isWindingUpAttack, !isAttacking, !artAnimator.isPlayingOneShot {
+                artAnimator.update(velocity: velocity)
+            }
+        }
         guard !isWindingUpAttack, !isAttacking else { return }
 
         if moving {
@@ -625,6 +656,7 @@ final class BearNode: SKNode {
         refreshThreatState(animated: true)
 
         if hitPoints == 0 {
+            artAnimator?.playOnce("die")
             setAttackTelegraph(visible: false, animated: false)
             let collapse = SKAction.rotate(toAngle: -0.16, duration: 0.12)
             collapse.timingMode = .easeIn
@@ -840,6 +872,9 @@ final class VillagerNode: SKNode {
     private let bubbleIcon: SKSpriteNode
     private var bubbleShown = false
     private(set) var isServed = false
+    /// A15 (art-drop-01): `chr_villager_a` idle (shiver)/walk/cheer.
+    private var artAnimator: SpriteAnimator?
+    private var coldTint: CGFloat = 0.55
 
     override init() {
         // Keep the clean transparent worker art as a single base pose. All
@@ -873,7 +908,19 @@ final class VillagerNode: SKNode {
         bubble.alpha = 0
         addChild(bubble)
 
-        startShiver()
+        if ArtCatalog.applySpecGeometry(sprite, id: ArtSpec.stillFrame("chr_villager_a"), category: .character) {
+            let animator = SpriteAnimator(sprite: sprite, asset: "chr_villager_a")
+            artAnimator = animator.isAvailable ? animator : nil
+        }
+        if let artAnimator {
+            // The idle loop is B's shiver; keep a lighter cold tint on the art.
+            coldTint = 0.3
+            sprite.colorBlendFactor = coldTint
+            bubble.position = CGPoint(x: 0, y: 124)
+            artAnimator.update(velocity: .zero)
+        } else {
+            startShiver()
+        }
     }
 
     required init?(coder aDecoder: NSCoder) { fatalError("init(coder:) not used") }
@@ -915,9 +962,11 @@ final class VillagerNode: SKNode {
         sprite.removeAction(forKey: "shiver")
         sprite.zRotation = 0
         showHungerBubble(false)
+        let startTint = coldTint
         let thaw = SKAction.customAction(withDuration: 0.5) { [weak self] _, elapsed in
-            self?.sprite.colorBlendFactor = 0.55 * max(0, 1 - elapsed / 0.5)
+            self?.sprite.colorBlendFactor = startTint * max(0, 1 - elapsed / 0.5)
         }
+        artAnimator?.playOnce("cheer") { [weak self] in self?.artAnimator?.update(velocity: .zero) }
         sprite.run(thaw)
         let hop = SKAction.sequence([
             SKAction.moveBy(x: 0, y: 16, duration: 0.14),
@@ -940,6 +989,10 @@ final class VillagerNode: SKNode {
                 if abs(point.x - self.position.x) > 4 {
                     self.facingRoot.xScale = point.x < self.position.x ? -1 : 1
                 }
+                if let animator = self.artAnimator, !animator.isPlayingOneShot {
+                    animator.update(velocity: CGVector(dx: abs(point.x - self.position.x) * 4,
+                                                       dy: (point.y - self.position.y) * 4))
+                }
             }
             legs.append(face)
             legs.append(leg)
@@ -947,6 +1000,7 @@ final class VillagerNode: SKNode {
         }
         run(SKAction.sequence(legs + [SKAction.run { [weak self] in
             self?.stopWalkMotion()
+            if let animator = self?.artAnimator, !animator.isPlayingOneShot { animator.update(velocity: .zero) }
             completion?()
         }]), withKey: "walk")
     }
@@ -958,7 +1012,7 @@ final class VillagerNode: SKNode {
             guard let self else { return }
             let phase = CGFloat(elapsed) / CGFloat(duration) * 2 * .pi
             let stride = sin(phase)
-            let lift = abs(stride) * 4.5
+            let lift = abs(stride) * (self.artAnimator == nil ? 4.5 : 1.1)
             let footfall = 1 - abs(stride)
             self.motionRoot.position = CGPoint(x: stride * 0.6, y: lift)
             self.motionRoot.zRotation = stride * 0.022
@@ -1001,6 +1055,11 @@ final class HelperNode: SKNode {
     var carriedCount: Int { carried.count }
     private var walkPhase: CGFloat = 0
     private var idlePhase: CGFloat = .random(in: 0...(2 * .pi))
+    /// A15 (art-drop-01): `chr_lumberjack` idle/walk/chop when B's frames ship.
+    private var artAnimator: SpriteAnimator?
+    /// Carried planks stack above the head: 52 pt for the legacy 78-pt
+    /// worker, 112 pt for the 1.8 m spec-scale lumberjack.
+    private var carryBaseY: CGFloat = 52
 
     override init() {
         // Use the transparent base worker and articulate it with node
@@ -1017,7 +1076,11 @@ final class HelperNode: SKNode {
         motionRoot.addChild(sprite)
         facingRoot.addChild(motionRoot)
         addChild(facingRoot)
-
+        if ArtCatalog.applySpecGeometry(sprite, id: ArtSpec.stillFrame("chr_lumberjack"), category: .character) {
+            let animator = SpriteAnimator(sprite: sprite, asset: "chr_lumberjack")
+            artAnimator = animator.isAvailable ? animator : nil
+            carryBaseY = 112
+        }
     }
 
     required init?(coder aDecoder: NSCoder) { fatalError("init(coder:) not used") }
@@ -1026,6 +1089,18 @@ final class HelperNode: SKNode {
         let speed = hypot(velocity.dx, velocity.dy)
         let moving = speed > 5
         var lift: CGFloat = 0
+        if let artAnimator, !artAnimator.isPlayingOneShot {
+            artAnimator.update(velocity: CGVector(dx: abs(velocity.dx), dy: velocity.dy))
+        }
+        defer {
+            // B's frames carry the stride; keep only a trace of the procedural bob.
+            if artAnimator != nil {
+                motionRoot.position = CGPoint(x: motionRoot.position.x * 0.25, y: motionRoot.position.y * 0.25)
+                motionRoot.zRotation *= 0.25
+                motionRoot.xScale = 1 + (motionRoot.xScale - 1) * 0.25
+                motionRoot.yScale = 1 + (motionRoot.yScale - 1) * 0.25
+            }
+        }
         if moving {
             walkPhase += CGFloat(dt) * (10.5 + min(5, speed * 0.03))
             let stride = sin(walkPhase)
@@ -1052,7 +1127,7 @@ final class HelperNode: SKNode {
         }
         // Mini stack rides along stiffly (helpers don't get the fancy sway).
         for (index, item) in carried.enumerated() {
-            item.position = CGPoint(x: 0, y: 52 + lift * 0.6 + CGFloat(index) * 12)
+            item.position = CGPoint(x: 0, y: carryBaseY + lift * 0.6 + CGFloat(index) * 12)
         }
     }
 
@@ -1078,6 +1153,10 @@ final class HelperNode: SKNode {
     }
 
     func chopBounce() {
+        if let artAnimator {
+            artAnimator.playOnce("chop")
+            return
+        }
         // Scale the whole node (`facingRoot` carries the independent flip).
         let bounce = SKAction.sequence([
             SKAction.scale(to: 1.08, duration: 0.07),

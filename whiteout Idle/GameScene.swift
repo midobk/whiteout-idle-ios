@@ -2630,6 +2630,7 @@ final class GameScene: SKScene {
         // re-entry doesn't double-record.
         expeditionBears.removeAll { $0.node === bear }
         bear.run(SKAction.sequence([
+            SKAction.wait(forDuration: bear.deathAnimationDuration),
             SKAction.group([SKAction.fadeOut(withDuration: 0.22),
                             SKAction.scale(to: 0.55, duration: 0.22)]),
             SKAction.removeFromParent()
@@ -3003,6 +3004,7 @@ final class GameScene: SKScene {
             bears.remove(at: index)
             economy.recordTrialBearHunt()
             bear.run(SKAction.sequence([
+                SKAction.wait(forDuration: bear.deathAnimationDuration),
                 SKAction.group([SKAction.fadeOut(withDuration: 0.2),
                                 SKAction.scale(to: 0.5, duration: 0.2)]),
                 SKAction.removeFromParent()
@@ -4212,6 +4214,7 @@ final class GameScene: SKScene {
             let location = bear.position
             bears.remove(at: bearIndex)
             bear.run(SKAction.sequence([
+                SKAction.wait(forDuration: bear.deathAnimationDuration),
                 SKAction.group([
                     SKAction.fadeOut(withDuration: 0.24),
                     SKAction.scale(to: 0.58, duration: 0.24)
