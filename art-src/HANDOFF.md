@@ -52,3 +52,9 @@ Use Python 3.12 with Pillow ≥ 13 for the art pipeline. The validator uses
 - The eight furnace and four cookstation animation frames are distinct. Both station sequences are in `prp_camp`, including the `bld_furnace` variants. Resource sprites are in `res_items`.
 - Checked the taller mill, lodge, and kitchen entrances at the shared game scale. Their modelled openings are about 2.5 m. Inspected the periodic snow tile across all seams in `reference/previews/gnd_camp_3x3.png`.
 - Validator self-test and catalog validation passed for 385 PNGs. Largest @3x PNG: 229,371 bytes. Next: B6 interface, icons, and AppIcon.
+
+## art-drop-03 · 2026-12-11
+
+- Added 10 interface sprites and eight Blender icons in the `ui` atlas. Nine-slice insets are in the manifest. Every Blender icon fits within the 88% safe area.
+- Inspected the interface and both 1024 px AppIcon concepts at full size and in their 60 px previews under `store/icon_concepts/`. Chose the default chief concept. The catalog includes opaque RGB light, dark, and grayscale-on-black tinted variants.
+- Validator self-test and catalog validation passed. Next: B7 camp audio.
