@@ -58,3 +58,10 @@ Use Python 3.12 with Pillow ≥ 13 for the art pipeline. The validator uses
 - Added 10 interface sprites and eight Blender icons in the `ui` atlas. Nine-slice insets are in the manifest. Every Blender icon fits within the 88% safe area.
 - Inspected the interface and both 1024 px AppIcon concepts at full size and in their 60 px previews under `store/icon_concepts/`. Chose the default chief concept. The catalog includes opaque RGB light, dark, and grayscale-on-black tinted variants.
 - Validator self-test and catalog validation passed. Next: B7 camp audio.
+
+## art-drop-04 · 2026-12-11
+
+- Added all 16 P0 effects and the camp ambience. The effects are original synthesis, mono PCM16 at 44.1 kHz, with measured −3.000 dBFS peaks and the authored 5 ms fade-outs.
+- `amb_camp_loop.m4a` is stereo 44.1 kHz AAC at 159,916 bps, with an exact 48-second timeline (2,116,800 samples per channel) and a measured −22.00 LUFS. The measured seam step is within the variation of adjacent decoded samples.
+- The lossless `reference/previews/amb_camp_loop_3x.flac` contains three PCM-identical passes of the decoded loop. FFplay completed its 144-second playback. The preview is outside the app target.
+- Validator self-test and full validation with the LaCie ffprobe passed. Original synthesis is recorded in `LICENSES.md`. Next: B8 P1 characters.
