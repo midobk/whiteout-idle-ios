@@ -2172,6 +2172,12 @@ final class GameScene: SKScene {
     /// and re-shows the camp.  Idempotent on repeat calls.
     private func beginReturnToCamp() {
         guard !isWorldTransitioning, worldMode == .expedition else { return }
+        #if DEBUG
+        // A3 device finding: who sends the chief home (caller frames only).
+        let callers = Thread.callStackSymbols.dropFirst().prefix(4)
+            .compactMap { $0.split(separator: " ").dropFirst(3).first.map(String.init) }
+        print("WI_MODE return chief=\(Int(chief.position.x)),\(Int(chief.position.y)) callers=\(callers.joined(separator: "<"))")
+        #endif
         isWorldTransitioning = true
         joystick.end()
         joystickTouch = nil
@@ -4818,14 +4824,48 @@ extension GameScene {
         if let autoplay = harness.autoplay {
             debugAutoplayVector = autoplay.vector(for: makeAutoplayWorld(), dt: scaledDelta)
         }
+        if harness.options.artDebug, Int(currentTime * 60) % 30 == 0 { debugAttachArtCrosses() }
         let mode = isWorldTransitioning ? "transition" : (worldMode == .camp ? "camp" : "expedition")
         harness.frame(currentTime: currentTime, scaledDelta: scaledDelta,
                       scene: self, economy: economy, mode: mode)
         return harness.timeScale
     }
 
+    /// `-artDebug 1`: a magenta cross at each chief/building node origin, the
+    /// point B's feet/base anchor must sit on (ASSET_SPEC in-game check).
+    private func debugAttachArtCrosses() {
+        let crossName = "wi.debugCross"
+        var targets: [SKNode] = [chief]
+        enumerateChildNodes(withName: "//*") { node, _ in
+            if node is WorkingBuildingNode { targets.append(node) }
+        }
+        for node in targets where node.childNode(withName: crossName) == nil {
+            let path = CGMutablePath()
+            path.move(to: CGPoint(x: -14, y: 0)); path.addLine(to: CGPoint(x: 14, y: 0))
+            path.move(to: CGPoint(x: 0, y: -14)); path.addLine(to: CGPoint(x: 0, y: 14))
+            let cross = SKShapeNode(path: path)
+            cross.name = crossName
+            cross.strokeColor = .magenta
+            cross.lineWidth = 2
+            cross.zPosition = 10_000
+            node.addChild(cross)
+        }
+    }
+
     private func debugApplyLaunchOptions() {
         let options = DebugHarness.shared.options
+        // A15 pilot evidence: which B images resolve, and the texture point
+        // size SpriteKit actually loads (SKTexture(imageNamed:)).
+        let probes = ["bld_townhall_t1", "chr_chief_idle_fr_00", "chr_chief_walk_bk_07"]
+        let art = probes.map { id -> String in
+            guard ArtCatalog.has(id) else { return "\(id):missing" }
+            let size = SKTexture(imageNamed: id).size()
+            return "\(id):\(Int(size.width))x\(Int(size.height))"
+        }
+        let frames = ["idle", "walk"].flatMap { anim in
+            [ArtDirection.fr, .bk].map { "\(anim)_\($0):\(ArtCatalog.frames(asset: "chr_chief", anim: anim, dir: $0).count)" }
+        }
+        print("WI_ART " + (art + frames).joined(separator: " "))
         if options.timeScale > 1 { speed = CGFloat(options.timeScale) }
         if options.showFPS, let view {
             view.showsFPS = true
@@ -4837,6 +4877,14 @@ extension GameScene {
                 beginEnterExpedition()
             } else {
                 print("WI_HARNESS expedition unavailable (needs an unlocked, unrewarded run and an empty pack)")
+            }
+        }
+        if options.returnToCamp {
+            if worldMode == .expedition {
+                print("WI_HARNESS returnToCamp phase=\(economy.currentExpeditionRun.map { "\($0.phase)" } ?? "none")")
+                beginReturnToCamp()
+            } else {
+                print("WI_HARNESS returnToCamp skipped (already in camp)")
             }
         }
     }
@@ -4877,6 +4925,7 @@ extension GameScene {
         w.cookedReady = cookStation?.cookedCount ?? 0
         w.hasServeTable = serveTable != nil
         w.tableHasRoom = serveTable?.hasRoomForMeal ?? false
+        w.counterNeedsChief = serverWorker == nil && (serveTable?.stockCount ?? 0) > 0 && !queue.isEmpty
         w.firePos = Tuning.firePos
         w.tablePos = Tuning.tablePos
         w.sellPos = Tuning.sellPos

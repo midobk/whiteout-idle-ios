@@ -103,6 +103,28 @@ final class EconomyBalanceTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(try result(5).autoShareAtEnd, 0.65, "Ch5")
     }
 
+    /// Endless tail: growth per chapter fades toward the late worker growth,
+    /// and a Ch57 pad costs ~5-6 min of the automated income the owner's
+    /// iPhone measured there (WI_TELEMETRY ipm_auto ≈ 4.1e9, 2026-12-10).
+    /// Regression: a flat x1.5 tail priced Ch57 pads at ~70,000 min.
+    func test_endlessTailStaysPlayableAtChapter57() {
+        var previous = Tuning.chapterPriceMultiplier(12)
+        var previousGrowth = Double.infinity
+        for chapter in 13...120 {
+            let m = Tuning.chapterPriceMultiplier(chapter)
+            let growth = m / previous
+            XCTAssertLessThanOrEqual(growth, previousGrowth + 1e-9, "Ch\(chapter) growth must not rise")
+            XCTAssertGreaterThan(growth, 1.065, "Ch\(chapter)")
+            previous = m
+            previousGrowth = growth
+        }
+        XCTAssertEqual(Tuning.chapterPriceMultiplier(13) / Tuning.chapterPriceMultiplier(12), 1.45, accuracy: 0.05)
+        let bases = Tuning.serviceFrontierCycle.map { Double($0.basePrice) }
+        let averagePad = bases.reduce(0, +) / Double(bases.count) * Tuning.chapterPriceMultiplier(57)
+        let minutes = averagePad / (4.1e9 * EconomyModel.boostFactor)
+        XCTAssertEqual(minutes, 5.6, accuracy: 0.6, "Ch57 average pad \(minutes) min")
+    }
+
     func test_rewardedBoostsShortenAChapterByAtMost25Percent() {
         let boosted = model().simulate()
         let plain = EconomyModel(pads: model().pads, incomes: Self.calibration, boost: 1).simulate()

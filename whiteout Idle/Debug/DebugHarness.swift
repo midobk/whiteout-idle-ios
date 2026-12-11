@@ -15,6 +15,8 @@
 //    -timeScale N      1-8x: N simulation substeps per frame + scene speed.
 //    -showFPS 1        SKView FPS / node-count overlay.
 //    -expedition 1     enter the unlocked expedition right after launch.
+//    -artDebug 1       magenta cross on chief/building node origins (A15 feet check).
+//    -returnToCamp 1   leave the expedition through the arch's own return path.
 //
 //  Telemetry: one `WI_TELEMETRY ...` stdout line every 5 real seconds,
 //  plus one `WI_LAUNCH first_frame_ms=...` line on the first frame.
@@ -34,6 +36,8 @@ nonisolated struct DebugLaunchOptions: Equatable {
     var timeScale = 1
     var showFPS = false
     var expedition = false
+    var artDebug = false
+    var returnToCamp = false
 
     static let maxTimeScale = 8
     static let maxStartChapter = 60
@@ -52,6 +56,8 @@ nonisolated struct DebugLaunchOptions: Equatable {
         options.autoplay = flag("-autoplay")
         options.showFPS = flag("-showFPS")
         options.expedition = flag("-expedition")
+        options.artDebug = flag("-artDebug")
+        options.returnToCamp = flag("-returnToCamp")
         if let raw = value("-startChapter"), let chapter = Int(raw), chapter >= 1 {
             options.startChapter = min(chapter, maxStartChapter)
         }
@@ -174,13 +180,14 @@ final class DebugHarness {
         let auto = incomeEvents.filter { $0.source.isAutomated }.reduce(0) { $0 + $1.amount }
         let t = currentTime - (firstRealTime ?? currentTime)
 
-        print(String(format: "WI_TELEMETRY t=%.0f fps=%.1f nodes=%d money=%d ipm_chief=%.0f ipm_auto=%.0f "
+        print(String(format: "WI_TELEMETRY t=%.0f fps=%.1f nodes=%d money=%ld ipm_chief=%.0f ipm_auto=%.0f "
                      + "step=%d chapter=%d mem_mb=%.0f fstep=%d gt=%.0f ts=%d mode=%@",
                      t, fps, Self.nodeCount(scene), economy.money, Double(chief) / span,
                      Double(auto) / span, economy.step, economy.frontierChapter,
                      Self.memoryFootprintMB(), economy.frontierStep, gameTime, timeScale, mode)
               + " src=" + Self.sourceBreakdown(incomeEvents.map { ($0.amount, $0.source) }, minutes: span)
-              + (autoplay.map { " ap=" + $0.goalSummary } ?? ""))
+              + (autoplay.map { " ap=" + $0.goalSummary } ?? "")
+              + " pad=\(economy.currentStep?.price ?? 0)/\(economy.paidIntoCurrentPad)")
     }
 
     /// Per-source income per minute: `pl` planks, `bo` bounties, `me` meals the chief served, `sm` meals a hired server sold,

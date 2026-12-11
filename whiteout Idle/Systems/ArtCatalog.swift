@@ -47,6 +47,17 @@ enum ArtCatalog {
         SKSpriteNode(texture: texture(id, fallback: fallback))
     }
 
+    /// A15: once B's image for `id` ships, the sprite takes the manifest cell
+    /// size and anchor (ASSET_SPEC §5) so feet/bases sit on the node origin.
+    /// Without the art it keeps the legacy size/anchor and returns false.
+    @discardableResult
+    static func applySpecGeometry(_ sprite: SKSpriteNode, id: String, category: ArtCategory) -> Bool {
+        guard has(id) else { return false }
+        sprite.size = category.cell
+        sprite.anchorPoint = category.anchor
+        return true
+    }
+
     // MARK: Frames
 
     /// `chr_chief_walk_fr_03`, `bld_furnace_lit_07`, `fx_hit_02`.

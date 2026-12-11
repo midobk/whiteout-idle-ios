@@ -38,6 +38,9 @@ nonisolated struct AutoplayWorld {
     var cookedReady = 0
     var hasServeTable = false
     var tableHasRoom = true
+    /// Meals on the counter with customers queued and no hired server: the
+    /// chief has to stand at the counter for anyone to pay.
+    var counterNeedsChief = false
     var firePos: CGPoint = .zero
     var tablePos: CGPoint = .zero
     var sellPos: CGPoint = .zero
@@ -49,7 +52,7 @@ nonisolated struct AutoplayWorld {
 }
 
 nonisolated enum AutoplayGoal: Equatable {
-    case idle, buy, serve, cook, collectCooked, sell, pickup, hunt, chop, expedition
+    case idle, buy, serve, cook, tend, collectCooked, sell, pickup, hunt, chop, expedition
 }
 
 nonisolated final class AutoplayController {
@@ -84,7 +87,7 @@ nonisolated final class AutoplayController {
         goalSeconds[newGoal, default: 0] += dt
         guard let target else { return .zero }
 
-        let campSide: Set<AutoplayGoal> = [.buy, .serve, .cook, .collectCooked, .sell]
+        let campSide: Set<AutoplayGoal> = [.buy, .serve, .cook, .tend, .collectCooked, .sell]
         let waypoint = world.mode == .camp
             ? Self.waypoint(from: world.chief, to: target, world: world, campSide: campSide.contains(newGoal))
             : target
@@ -143,6 +146,9 @@ nonisolated final class AutoplayController {
         if w.hasRawFood, w.hasCookStation, w.fireHasFreeSlot {
             return (.cook, w.firePos, 80)
         }
+        if w.counterNeedsChief {
+            return (.tend, w.tablePos, 60)
+        }
         let hasRoom = w.carried < w.capacity
         if w.cookedReady > 0, hasRoom, w.hasServeTable, w.tableHasRoom, !w.hasPlank {
             return (.collectCooked, w.firePos, 80)
@@ -179,11 +185,17 @@ nonisolated final class AutoplayController {
         let chiefInside = rect.insetBy(dx: -6, dy: -6).contains(chief)
         let targetInside = campSide ? rect.insetBy(dx: -40, dy: -40).contains(target) : rect.contains(target)
         guard chiefInside != targetInside else { return target }
-        let gateX: CGFloat = 0
+        // Cross on the side of the gate away from a bear standing in it: bears
+        // stop at the fence line, and the chief can only strike from outside.
+        let gateX: CGFloat = {
+            guard let bear = nearest(w.bears, to: CGPoint(x: 0, y: rect.minY)),
+                  abs(bear.x) < w.gateHalfWidth + 40, abs(bear.y - rect.minY) < 140 else { return 0 }
+            return (w.gateHalfWidth - 30) * (bear.x >= 0 ? -1 : 1)
+        }()
         let lane = w.gateHalfWidth * 0.55
         let inside = CGPoint(x: gateX, y: rect.minY + 50)
         let outside = CGPoint(x: gateX, y: rect.minY - 50)
-        let inLane = abs(chief.x - gateX) < lane
+        let inLane = abs(chief.x - gateX) < (gateX == 0 ? lane : 26)
         if chiefInside {
             return inLane && chief.y < rect.minY + 70 ? outside : inside
         }

@@ -64,14 +64,14 @@ Chapter growth Ch5 → Ch8: +3.4%, +1.1%, 0% (limit 8%). Ch9-12 (solver only, Ch
 | What | Before | After | Why |
 |---|---|---|---|
 | `FrontierProject.basePrice` | 900-4,800, uneven (Aurora Beacon 4,800 in mid-chapter) | Rising gently in cycle order, 1,500 → 3,000. OPEN FRONTIER 4,500 | Income grows inside a chapter, so rising prices keep every pad at about the same number of minutes. That made "no pad over 6 min" reachable |
-| Chapter price multiplier | `1.24^p` (then `1.08^p` after Ch11) | Solved table for Ch1-12, then x1.5 per chapter (the measured Ch12→13 income growth: x1.42 and x1.57 in two runs) | Measured income grows 1.6-2.2x per chapter (one more lumberjack, depot bonus, server/runner). The old 1.24x curve made late chapters shrink to minutes |
+| Chapter price multiplier | `1.24^p` (then `1.08^p` after Ch11) | Solved table for Ch1-12, then `m12 · 1.065^(n−12) · (n/12)^3.85` (×1.45 at Ch13, fading to ×1.14 at Ch57; fitted to the measured Ch12→13 growth and the owner's Ch57 device telemetry, D-008) | Measured income grows 1.6-2.2x per chapter (one more lumberjack, depot bonus, server/runner). The old 1.24x curve made late chapters shrink to minutes |
 | Worker income multiplier | `1.19^p` | `1.6 × 1.33^p` (late `1.065^p` unchanged) | Automated share hits about 25% / ≥ 50% / ≥ 65% (end of core / Ch3 / Ch5). Offline earnings scale with it |
 | Core camp pads | unchanged | unchanged | The core camp already lands at about 15 min |
 
 Never changed: cycle order, step keys, the region rotation, saves. Saves store only indices and paid amounts, so an old save simply sees new prices on its next pad.
 
 ## Not verified / limits
-- Ch10-11 incomes are interpolated between the measured Ch9 and Ch12. Chapters past 12 are extrapolated at x1.5 per chapter. Income growth will slowly drop toward the 1.065 late worker growth, so very late chapters will drift slowly longer. Re-check with telemetry once A8 analytics exist.
+- Ch10-11 incomes are interpolated between the measured Ch9 and Ch12. Past Ch12 the tail is fitted to two measurements: Ch12→13 (simulator) and Ch57 (owner iPhone: about 4.1×10⁹/min automated → about 5.6 min per average pad). Chapters in between are not measured. Re-check with telemetry once A8 analytics exist.
 - Late chapters: income grows only about 1.4-1.6x inside a chapter, while base prices span 2x, so the first pads of Ch12+ cost about 6.3 min (rule: 6). A late-game price-spread compression is a candidate follow-up once real telemetry exists.
 - A human is slower than autoplay early on (walking, learning). The `-timeScale 1` core run below is the real-time check.
 - Rewarded "Aurora Blessing" (A12) does not exist yet. The 4/3 factor is the assumption the plan asked for.

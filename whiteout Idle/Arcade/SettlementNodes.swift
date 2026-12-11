@@ -79,6 +79,8 @@ final class WorkingBuildingNode: SKNode {
         let building = ArtCatalog.sprite(Self.artID(for: role, level: level), fallback: spriteName)
         building.size = metrics.building
         building.anchorPoint = CGPoint(x: 0.5, y: 0.10)
+        // A15: a shipped bld_* image uses the 384 pt building cell, base at y 0.08.
+        ArtCatalog.applySpecGeometry(building, id: Self.artID(for: role, level: level), category: .building)
         building.zPosition = 2
         addChild(building)
 

@@ -117,6 +117,28 @@ final class DebugHarnessTests: XCTestCase {
         XCTAssertEqual(target, CGPoint(x: -300, y: -500))
     }
 
+    /// Regression (A4 real-time run): before HIRE SERVER, stocked meals only
+    /// pay while the chief stands at the counter.
+    func test_choose_tendsCounterWhenNoServer() {
+        var w = campWorld()
+        w.hasServeTable = true
+        w.counterNeedsChief = true
+        let (goal, target, _) = AutoplayController.choose(w, allowSpending: true)
+        XCTAssertEqual(goal, .tend)
+        XCTAssertEqual(target, w.tablePos)
+    }
+
+    /// Regression (A4 real-time run): a bear parked in the gate opening must
+    /// not pin the chief behind it; cross on the far side of the gate.
+    func test_waypoint_avoidsBearInGate() {
+        var w = campWorld()
+        let rect = w.campRect
+        w.bears = [CGPoint(x: 10, y: rect.minY - 40)]
+        let p = AutoplayController.waypoint(from: CGPoint(x: -300, y: 100), to: w.bears[0], world: w)
+        XCTAssertEqual(p.y, rect.minY + 50)
+        XCTAssertLessThan(p.x, -40)
+    }
+
     func test_choose_foodChainOrder() {
         var w = campWorld()
         w.hasServeTable = true

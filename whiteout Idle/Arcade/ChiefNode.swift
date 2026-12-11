@@ -139,6 +139,8 @@ final class ChiefNode: SKNode {
     private var walkPhase: CGFloat = 0
     private var idlePhase: CGFloat = .random(in: 0...(2 * .pi))
     private(set) var facing: CGFloat = 1
+    /// Frame animation once B's chief art ships (nil keeps the legacy rig only).
+    private var artAnimator: SpriteAnimator?
     var isBusySwinging = false
     private var axeShown = false
     private var health: Int = 100
@@ -155,6 +157,12 @@ final class ChiefNode: SKNode {
         sprite.size = CGSize(width: 104, height: 104)
         sprite.anchorPoint = CGPoint(x: 0.5, y: 0.22)
         sprite.texture?.filteringMode = .linear
+        // A15 (art-drop-00): B's chief uses the 128 pt character cell with
+        // feet at anchor y 0.16 and drives idle/walk frames.
+        if ArtCatalog.applySpecGeometry(sprite, id: ArtSpec.stillFrame("chr_chief"), category: .character) {
+            let animator = SpriteAnimator(sprite: sprite, asset: "chr_chief")
+            artAnimator = animator.isAvailable ? animator : nil
+        }
         groundShadow = CharacterGroundShadow(size: CGSize(width: 82, height: 22), strength: 0.96)
         healthFill = SKSpriteNode(color: SKColor(red: 0.28, green: 0.82, blue: 0.38, alpha: 1),
                                   size: CGSize(width: 58, height: 6))
@@ -245,11 +253,16 @@ final class ChiefNode: SKNode {
 
         let speed = hypot(velocity.dx, velocity.dy)
         let moving = speed > 12
+        // Facing (left = mirror) stays with `body.xScale`; the animator only
+        // picks fr/bk and idle/walk, so it is given |dx| and never mirrors.
+        artAnimator?.update(velocity: CGVector(dx: abs(velocity.dx), dy: velocity.dy))
+        // Drawn walk frames carry their own bob; keep only a hint of the rig's.
+        let procedural: CGFloat = artAnimator == nil ? 1 : 0.25
 
         if moving {
             let strideRate = 11 + min(6, speed * 0.025)
             walkPhase += CGFloat(dt) * strideRate
-            let stride = sin(walkPhase)
+            let stride = sin(walkPhase) * procedural
             let lift = abs(stride) * 6
             let footfall = 1 - abs(stride)
             motionRoot.position = CGPoint(x: stride * 0.8, y: lift)

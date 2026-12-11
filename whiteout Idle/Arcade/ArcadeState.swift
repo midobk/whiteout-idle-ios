@@ -498,9 +498,13 @@ enum Tuning {
         1.431, 3.046, 6.012, 14.022, 30.429, 61.754,
         121.679, 239.853, 432.552, 719.951, 1_203.338, 1_856.523
     ]
-    /// Past the table, prices follow the measured Ch12→13 income growth
-    /// (x1.42 and x1.57 in two runs; mean x1.5).
-    static let chapterPriceTailGrowth = 1.5
+    /// Past the table, prices follow how income actually compounds: the
+    /// late worker growth (x1.065) times a structural term that fades as the
+    /// crew grows (one more lumberjack, depot and carry level per chapter).
+    /// Fitted to x1.46 at Ch12→13 (measured x1.42/x1.57) and to the iPhone
+    /// telemetry at Ch57 (~4.1e9/min automated): ~5.6 min per pad there.
+    static let chapterPriceTailWorkerGrowth = 1.065
+    static let chapterPriceTailStructuralPower = 3.85
 
     static let workerIncomeBase = 1.6
 
@@ -508,7 +512,10 @@ enum Tuning {
         let chapter = max(1, number)
         let table = solvedChapterPriceMultipliers
         if chapter <= table.count { return table[chapter - 1] }
-        return table[table.count - 1] * pow(chapterPriceTailGrowth, Double(chapter - table.count))
+        let last = Double(table.count)
+        return table[table.count - 1]
+            * pow(chapterPriceTailWorkerGrowth, Double(chapter) - last)
+            * pow(Double(chapter) / last, chapterPriceTailStructuralPower)
     }
 
     static func regionalChapter(number: Int, projectCount: Int? = nil) -> RegionalChapter {
