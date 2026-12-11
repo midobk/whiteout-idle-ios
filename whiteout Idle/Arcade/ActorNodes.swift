@@ -18,7 +18,7 @@ final class TreeNode: SKNode {
     private(set) var standing = true
 
     override init() {
-        sprite = SKSpriteNode(imageNamed: "pine_tree")
+        sprite = ArtCatalog.sprite("prp_pine_a", fallback: "pine_tree")
         let variation = CGFloat.random(in: 0...22)
         sprite.size = CGSize(width: 96 + variation, height: 112 + variation)
         sprite.anchorPoint = CGPoint(x: 0.5, y: 0.06)
@@ -303,7 +303,7 @@ final class BearNode: SKNode {
             gaitPaws.append(paw)
         }
 
-        let bearSprite = SKSpriteNode(imageNamed: "polar_bear")
+        let bearSprite = ArtCatalog.sprite(ArtSpec.stillFrame("enm_bear"), fallback: "polar_bear")
         bearSprite.size = CGSize(width: 196, height: 196)
         bearSprite.anchorPoint = CGPoint(x: 0.5, y: 0.44)
         bearSprite.zPosition = 2
@@ -844,14 +844,14 @@ final class VillagerNode: SKNode {
     override init() {
         // Keep the clean transparent worker art as a single base pose. All
         // queueing, shivering, and walking motion is generated below.
-        sprite = SKSpriteNode(imageNamed: "worker")
+        sprite = ArtCatalog.sprite(ArtSpec.stillFrame("chr_villager_a"), fallback: "worker")
         sprite.size = CGSize(width: 82, height: 82)
         sprite.anchorPoint = CGPoint(x: 0.5, y: 0.2)
         sprite.texture?.filteringMode = .linear
         sprite.color = SKColor(red: 0.55, green: 0.75, blue: 0.98, alpha: 1)
         sprite.colorBlendFactor = 0.55
         groundShadow = CharacterGroundShadow(size: CGSize(width: 62, height: 18), strength: 0.92)
-        bubbleIcon = SKSpriteNode(imageNamed: "meat_cooked")
+        bubbleIcon = ArtCatalog.sprite(ArtSpec.resourceID(for: .cookedMeat), fallback: "meat_cooked")
 
         super.init()
 
@@ -897,7 +897,8 @@ final class VillagerNode: SKNode {
 
     func setRequestedFood(_ kind: CarryKind) {
         let spriteName = kind == .cookedFish ? "arctic_fish" : "meat_cooked"
-        bubbleIcon.texture = SKTexture(imageNamed: spriteName)
+        bubbleIcon.texture = ArtCatalog.texture(ArtSpec.resourceID(for: kind == .cookedFish ? .cookedFish : .cookedMeat),
+                                                fallback: spriteName)
         bubbleIcon.texture?.filteringMode = .linear
         bubbleIcon.size = kind == .cookedFish
             ? CGSize(width: 31, height: 31)
@@ -1004,7 +1005,7 @@ final class HelperNode: SKNode {
     override init() {
         // Use the transparent base worker and articulate it with node
         // transforms; the baked walk frames intentionally stay unused.
-        sprite = SKSpriteNode(imageNamed: "worker")
+        sprite = ArtCatalog.sprite(ArtSpec.stillFrame("chr_lumberjack"), fallback: "worker")
         sprite.size = CGSize(width: 78, height: 78)
         sprite.anchorPoint = CGPoint(x: 0.5, y: 0.2)
         sprite.texture?.filteringMode = .linear

@@ -76,7 +76,7 @@ final class WorkingBuildingNode: SKNode {
         workLight.zPosition = 1.55
         addChild(workLight)
 
-        let building = SKSpriteNode(imageNamed: spriteName)
+        let building = ArtCatalog.sprite(Self.artID(for: role, level: level), fallback: spriteName)
         building.size = metrics.building
         building.anchorPoint = CGPoint(x: 0.5, y: 0.10)
         building.zPosition = 2
@@ -327,7 +327,7 @@ final class WorkingBuildingNode: SKNode {
 
         case .kitchen:
             let smoke = SKEmitterNode()
-            smoke.particleTexture = SKTexture(imageNamed: "smoke_puff")
+            smoke.particleTexture = ArtCatalog.texture("fx_smoke_puff", fallback: "smoke_puff")
             smoke.particleBirthRate = 0.42
             smoke.particleLifetime = 2.3
             smoke.particleSpeed = 13
@@ -778,7 +778,7 @@ final class RunnerWorkerNode: SKNode {
     var nextMealKind: CarryKind? { meals.last?.kind }
 
     override init() {
-        sprite = SKSpriteNode(imageNamed: "worker")
+        sprite = ArtCatalog.sprite(ArtSpec.stillFrame("chr_runner"), fallback: "worker")
         sprite.size = CGSize(width: 78, height: 78)
         sprite.anchorPoint = CGPoint(x: 0.5, y: 0.2)
         super.init()
@@ -831,7 +831,7 @@ final class ServerWorkerNode: SKNode {
     private let sprite: SKSpriteNode
 
     override init() {
-        sprite = SKSpriteNode(imageNamed: "worker")
+        sprite = ArtCatalog.sprite(ArtSpec.stillFrame("chr_server"), fallback: "worker")
         sprite.size = CGSize(width: 80, height: 80)
         sprite.anchorPoint = CGPoint(x: 0.5, y: 0.2)
         super.init()
@@ -866,7 +866,7 @@ final class HunterWorkerNode: SKNode {
     private var walkPhase: CGFloat = 0
 
     override init() {
-        sprite = SKSpriteNode(imageNamed: "worker")
+        sprite = ArtCatalog.sprite(ArtSpec.stillFrame("chr_hunter"), fallback: "worker")
         sprite.size = CGSize(width: 84, height: 84)
         sprite.anchorPoint = CGPoint(x: 0.5, y: 0.2)
         super.init()
@@ -929,5 +929,24 @@ final class HunterWorkerNode: SKNode {
         spear.zRotation = 0.62
         spear.zPosition = 4
         body.addChild(spear)
+    }
+}
+
+// MARK: - Art ids (A2)
+
+extension WorkingBuildingNode {
+    /// ASSET_SPEC §8.2 building id for a role and project level.
+    static func artID(for role: SettlementRole, level: Int) -> String {
+        let base: String
+        switch role {
+        case .lumber: base = "bld_lumbermill"
+        case .hunting: base = "bld_hunterlodge"
+        case .kitchen: base = "bld_cookhouse"
+        case .supplies: base = "bld_supplydepot"
+        case .crew: base = "bld_crewbunk"
+        case .armory: base = "bld_armory"
+        case .townHall: base = "bld_townhall"
+        }
+        return "\(base)_t\(ArtSpec.buildingTier(level: level))"
     }
 }

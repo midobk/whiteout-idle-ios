@@ -28,3 +28,13 @@ Why: `-timeScale N` runs N simulation substeps per frame (dt stays capped at 1/2
 Alternatives: scaling dt directly (unstable collisions at 8x).
 Revisit if: A4 calibration needs a different income split.
 
+### D-005 (2026-12-10, A) `nonisolated deinit {}` on SpriteAnimator (XCTest host crash)
+Why: with `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` and an iOS 18 target, every main-actor class deinit goes through `swift_task_deinitOnExecutorMainActorBackDeploy`. Freeing such an object inside an XCTest method crashed the host (`malloc: pointer being freed was not allocated`; crash report frame `SpriteAnimator.__deallocating_deinit`). In-game deallocations (villagers, carry items) do not crash: long autoplay runs with heavy node churn were clean. SpriteAnimator has no teardown work, so its deinit opts out of the hop. This is the same root cause as D-001.
+Alternatives: keep test objects alive forever (hides leaks); raise the deployment target to iOS 26 (product change).
+Revisit if: a later Xcode fixes the back-deploy shim, or a class that needs isolated teardown has to be unit tested.
+
+### D-006 (2026-12-10, A) A2 art-id mapping defaults
+Why: these are the simplest ids from ASSET_SPEC §8 for each call site. Buildings use `bld_<role>_t<tier>` (the ice fishery shares the `supplies` role, so it maps to `bld_supplydepot_*` until A15 gives it `bld_icefishery_*`). Camp rocks use `prp_rock_s_a`, expedition rocks `prp_rock_l_a`. Still sprites use `<asset>_idle_fr_00`. HUD pills use `ico_*`. Carried and stacked items use `res_*`. SpriteAnimator is built and tested but only attached to actors in A15, per drop, when real frames can be checked on screen.
+Alternatives: wiring animators into all actors now (untestable without art).
+Revisit if: B's manifest uses different ids (A15 updates ArtSpec).
+

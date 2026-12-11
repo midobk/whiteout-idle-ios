@@ -600,7 +600,7 @@ final class GameScene: SKScene {
 
         // A shared hand-painted tile replaces the old flat blue sheet. Slight
         // overlap prevents bright seams when the camera moves across tiles.
-        let snowTexture = SKTexture(imageNamed: "snow_ground_v2")
+        let snowTexture = ArtCatalog.texture("gnd_camp", fallback: "snow_ground_v2")
         snowTexture.filteringMode = .linear
         let tileSpacing: CGFloat = 768
         for row in -5...5 {
@@ -714,7 +714,7 @@ final class GameScene: SKScene {
         case .whiteoutRidge:
             for side: CGFloat in [-1, 1] {
                 for index in 0..<7 {
-                    let deadTree = SKSpriteNode(imageNamed: "pine_tree")
+                    let deadTree = ArtCatalog.sprite("prp_pine_dead", fallback: "pine_tree")
                     deadTree.size = CGSize(width: 100, height: 124)
                     deadTree.color = SKColor(red: 0.20, green: 0.28, blue: 0.33, alpha: 1)
                     deadTree.colorBlendFactor = 0.58
@@ -750,7 +750,7 @@ final class GameScene: SKScene {
         let rect = Tuning.campRect(tier: economy.campTier)
 
         let yard = SKShapeNode(rect: rect, cornerRadius: 40)
-        yard.fillTexture = SKTexture(imageNamed: "snow_ground_v2")
+        yard.fillTexture = ArtCatalog.texture("gnd_camp", fallback: "snow_ground_v2")
         yard.fillColor = SKColor(red: 0.88, green: 0.91, blue: 0.91, alpha: 1)
         yard.strokeColor = SKColor(red: 0.36, green: 0.25, blue: 0.17, alpha: 1)
         yard.lineWidth = 10
@@ -986,7 +986,7 @@ final class GameScene: SKScene {
                 let x = CGFloat(column) * 190 + CGFloat((row * 47) % 90) - 40
                 let y = CGFloat(row) * 175 + CGFloat((column * 31) % 70) - 30
                 guard abs(x) > 720 || y > 640 || y < -700 else { continue }
-                let tree = SKSpriteNode(imageNamed: "pine_tree")
+                let tree = ArtCatalog.sprite("prp_pine_a", fallback: "pine_tree")
                 let variation = CGFloat((abs(row * 7 + column * 11) % 5)) * 9
                 tree.size = CGSize(width: 88 + variation, height: 102 + variation)
                 tree.anchorPoint = CGPoint(x: 0.5, y: 0.08)
@@ -1070,7 +1070,7 @@ final class GameScene: SKScene {
             CGPoint(x: -330, y: fenceY - 520), CGPoint(x: 310, y: fenceY - 520)
         ]
         for (index, position) in rockPositions.enumerated() where !queueCorridor.contains(position) {
-            let rock = SKSpriteNode(imageNamed: "rock")
+            let rock = ArtCatalog.sprite("prp_rock_s_a", fallback: "rock")
             let size = CGFloat(50 + (index * 9) % 27)
             rock.size = CGSize(width: size, height: size * 0.82)
             rock.anchorPoint = CGPoint(x: 0.5, y: 0.12)
@@ -2296,7 +2296,7 @@ final class GameScene: SKScene {
         expeditionGroundLayer.addChild(ground)
         // The same hand-painted snow tile as the camp keeps the expedition
         // from reading as a flat color slab; the biome tint shows through.
-        let snowTexture = SKTexture(imageNamed: "snow_ground_v2")
+        let snowTexture = ArtCatalog.texture(FrontierRegion.from(id: run.regionID).map { "gnd_" + ArtSpec.regionArtName($0) } ?? "gnd_camp", fallback: "snow_ground_v2")
         snowTexture.filteringMode = .linear
         let tileSpacing: CGFloat = 768
         for row in -1...1 {
@@ -4429,7 +4429,7 @@ final class GameScene: SKScene {
 
     private func spawnPoof(at point: CGPoint, count: Int) {
         for _ in 0..<count {
-            let puff = SKSpriteNode(imageNamed: "smoke_puff")
+            let puff = ArtCatalog.sprite("fx_smoke_puff", fallback: "smoke_puff")
             puff.size = CGSize(width: 34, height: 34)
             puff.position = CGPoint(x: point.x + .random(in: -26...26),
                                     y: point.y + .random(in: -10...26))

@@ -575,7 +575,7 @@ enum BiomePropBuilder {
     private static func frostwoodProp(variant: Int, accent: SIMDColorComponents) -> SKNode {
         switch variant {
         case 0, 2:
-            let tree = SKSpriteNode(imageNamed: "pine_tree")
+            let tree = ArtCatalog.sprite("prp_pine_a", fallback: "pine_tree")
             tree.size = CGSize(width: 64 + CGFloat(variant * 6),
                                 height: 76 + CGFloat(variant * 6))
             tree.anchorPoint = CGPoint(x: 0.5, y: 0.08)
@@ -600,7 +600,7 @@ enum BiomePropBuilder {
             track.strokeColor = .clear
             return track
         default:
-            let rock = SKSpriteNode(imageNamed: "rock")
+            let rock = ArtCatalog.sprite("prp_rock_l_a", fallback: "rock")
             rock.size = CGSize(width: 38, height: 32)
             rock.anchorPoint = CGPoint(x: 0.5, y: 0.10)
             rock.alpha = 0.85
@@ -626,7 +626,7 @@ enum BiomePropBuilder {
             shard.lineWidth = 1.6
             return shard
         case 2:
-            let rock = SKSpriteNode(imageNamed: "rock")
+            let rock = ArtCatalog.sprite("prp_rock_l_a", fallback: "rock")
             rock.size = CGSize(width: 44, height: 36)
             rock.anchorPoint = CGPoint(x: 0.5, y: 0.10)
             rock.alpha = 0.82
@@ -686,7 +686,7 @@ enum BiomePropBuilder {
             glow.strokeColor = .clear
             return glow
         default:
-            let rock = SKSpriteNode(imageNamed: "rock")
+            let rock = ArtCatalog.sprite("prp_rock_l_a", fallback: "rock")
             rock.size = CGSize(width: 36, height: 30)
             rock.anchorPoint = CGPoint(x: 0.5, y: 0.10)
             rock.alpha = 0.78
@@ -697,7 +697,7 @@ enum BiomePropBuilder {
     private static func whiteoutRidgeProp(variant: Int, accent: SIMDColorComponents) -> SKNode {
         switch variant {
         case 0, 1, 2:
-            let tree = SKSpriteNode(imageNamed: "pine_tree")
+            let tree = ArtCatalog.sprite("prp_pine_a", fallback: "pine_tree")
             tree.size = CGSize(width: 56 + CGFloat(variant * 5),
                                 height: 70 + CGFloat(variant * 5))
             tree.anchorPoint = CGPoint(x: 0.5, y: 0.08)
@@ -712,7 +712,7 @@ enum BiomePropBuilder {
             drift.lineWidth = 1
             return drift
         default:
-            let rock = SKSpriteNode(imageNamed: "rock")
+            let rock = ArtCatalog.sprite("prp_rock_l_a", fallback: "rock")
             rock.size = CGSize(width: 32, height: 26)
             rock.anchorPoint = CGPoint(x: 0.5, y: 0.10)
             rock.alpha = 0.72
@@ -749,7 +749,7 @@ enum BiomePropBuilder {
             crystal.lineWidth = 1.2
             return crystal
         case 3:
-            let rock = SKSpriteNode(imageNamed: "rock")
+            let rock = ArtCatalog.sprite("prp_rock_l_a", fallback: "rock")
             rock.size = CGSize(width: 38, height: 32)
             rock.anchorPoint = CGPoint(x: 0.5, y: 0.10)
             rock.alpha = 0.78
@@ -798,7 +798,7 @@ enum BiomePropBuilder {
             star.lineWidth = 0.8
             return star
         case 3:
-            let rock = SKSpriteNode(imageNamed: "rock")
+            let rock = ArtCatalog.sprite("prp_rock_l_a", fallback: "rock")
             rock.size = CGSize(width: 38, height: 30)
             rock.anchorPoint = CGPoint(x: 0.5, y: 0.10)
             rock.alpha = 0.7

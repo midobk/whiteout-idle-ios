@@ -2,17 +2,21 @@
 
 ## Current
 - Branch: `feature/systems` (cut from `main` @ 2c30a07 after A0)
-- Current task: A2 ArtCatalog + SpriteAnimator (must land before B's pilot drop `art-drop-00`)
-- Next: A3 Finish and verify M3 expeditions
+- Current task: A3 Finish and verify M3 expeditions
+- Next: A4 Economy simulator and balance pass
 - Blockers: iPhone 14 unavailable since about 20:01 (OWNER_REQUESTS). VC-4 waits; independent work continues.
+- B pilot (`art-drop-00`): not yet tagged. ArtCatalog is ready for it.
 
-## Last green verification (A1, 2026-12-10)
+## Last green verification (A2, 2026-12-10)
 - VC-1: BUILD SUCCEEDED, 0 compiler warnings (app target)
-- VC-2: TEST SUCCEEDED, **57 tests** (41 + 16 DebugHarnessTests), 0 failures. Test target has 3 pre-existing warnings in BearRushLifecycleTests.swift (main-actor calls), unchanged.
-- VC-3 `-resetSave 1 -autoplay 1 -timeScale 4 -showFPS 1`: 23 telemetry lines in 120 s, 0 crash markers, fps 59.4-60.0. **step=4 at t=55 s real** (step 1→2 at 15 s, →3 at 30 s, →4 at 55 s, →6 at 115 s). `WI_LAUNCH first_frame_ms=1848` (simulator).
-- VC-3 `-resetSave 1 -startChapter 4 -expedition 1 -autoplay 1 -timeScale 2`: `startChapter=4 pads_completed=41 chapter=4 step=10 frontierStep=31`, expedition entered, region secured, returned to camp at t≈20 s (money 0 → 860), camp loop resumed.
-- Release build (simulator): 0 matches for harness strings/symbols (`strings`/`nm`).
-- VC-4: not re-run for A1 (device unavailable; not required for A1).
+- VC-2: TEST SUCCEEDED, **78 tests** (57 + 21 ArtCatalogTests), 0 failures
+- VC-3: `-resetSave 1` screenshot `plan/evidence/A2_artcatalog_sim.png` vs `A0_baseline_sim.png`: 0.90% of pixels differ by more than 24/255 (snowfall particles and pad pulse); the scene is otherwise identical.
+- `grep -rn 'imageNamed: "' "whiteout Idle"`: 0 hits. The only `imageNamed` calls left are inside `Systems/ArtCatalog.swift`.
+
+## A1 evidence (2026-12-10)
+- VC-3 `-resetSave 1 -autoplay 1 -timeScale 4 -showFPS 1`: 23 telemetry lines in 120 s, 0 crash markers, fps 59.4-60.0. **step=4 at t=55 s real**. `WI_LAUNCH first_frame_ms=1848` (simulator).
+- VC-3 `-startChapter 4 -expedition 1`: 41 pads replayed; entered, secured and returned (+$860).
+- Release build: 0 harness strings/symbols.
 
 ## Baseline (A0, 2026-12-10, untouched game + D-001 test-crash fix)
 | Check | Result |

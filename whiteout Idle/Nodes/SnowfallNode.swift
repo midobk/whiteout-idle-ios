@@ -24,7 +24,7 @@ final class SnowfallNode: SKNode {
                           alpha: CGFloat, lifetime: CGFloat, drift: CGFloat,
                           z: CGFloat) {
         let emitter = SKEmitterNode()
-        emitter.particleTexture = SKTexture(imageNamed: "smoke_puff")
+        emitter.particleTexture = ArtCatalog.texture("fx_smoke_puff", fallback: "smoke_puff")
         emitter.particleBirthRate = birthRate
         emitter.particleLifetime = lifetime
         emitter.particleLifetimeRange = lifetime * 0.28

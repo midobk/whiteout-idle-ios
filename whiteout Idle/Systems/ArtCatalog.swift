@@ -1,0 +1,117 @@
+//
+//  ArtCatalog.swift
+//  whiteout Idle
+//
+//  A2: the one place that turns image names into textures. Every call site
+//  asks for an ASSET_SPEC id plus the legacy placeholder name. When Agent B's
+//  art for the id ships, it is used; until then the legacy image is, so the
+//  game looks identical with no new art.
+//
+
+import SpriteKit
+import UIKit
+
+enum ArtCatalog {
+    /// Existence probe; tests swap it out. Asset-catalog sprite-atlas
+    /// images resolve through `UIImage(named:)` like plain imagesets.
+    static var imageExists: (String) -> Bool = { UIImage(named: $0) != nil }
+
+    private static var existence: [String: Bool] = [:]
+    private static var frameCache: [String: [SKTexture]] = [:]
+
+    /// Clears memoized lookups (tests, or after an art hot-swap).
+    static func resetCache() {
+        existence.removeAll()
+        frameCache.removeAll()
+    }
+
+    static func has(_ name: String) -> Bool {
+        if let known = existence[name] { return known }
+        let found = imageExists(name)
+        existence[name] = found
+        return found
+    }
+
+    /// The image name that will actually be loaded for `id`.
+    static func resolvedName(_ id: String, fallback: String) -> String {
+        has(id) ? id : fallback
+    }
+
+    static func texture(_ id: String, fallback: String) -> SKTexture {
+        SKTexture(imageNamed: resolvedName(id, fallback: fallback))
+    }
+
+    /// Same sizing as `SKSpriteNode(imageNamed:)`: the node takes the
+    /// texture's point size.
+    static func sprite(_ id: String, fallback: String) -> SKSpriteNode {
+        SKSpriteNode(texture: texture(id, fallback: fallback))
+    }
+
+    // MARK: Frames
+
+    /// `chr_chief_walk_fr_03`, `bld_furnace_lit_07`, `fx_hit_02`.
+    nonisolated static func frameName(asset: String, anim: String, dir: ArtDirection?, index: Int) -> String {
+        var parts = [asset]
+        if !anim.isEmpty { parts.append(anim) }
+        if let dir { parts.append(dir.rawValue) }
+        parts.append(String(format: "%02d", index))
+        return parts.joined(separator: "_")
+    }
+
+    /// Frame names from the ArtSpec table. Empty when the asset or anim is
+    /// unknown, or when the direction is not one the asset ships (the bear's
+    /// `die` is front-only: a `bk` request falls back to `fr`).
+    nonisolated static func frameNames(asset: String, anim: String, dir: ArtDirection?) -> [String] {
+        guard let entry = ArtSpec.entries[asset], let spec = entry.anim(anim) else { return [] }
+        let resolvedDir: ArtDirection? = entry.dirs.isEmpty ? nil : (dir ?? .fr)
+        return (0..<spec.frames).map { frameName(asset: asset, anim: anim, dir: resolvedDir, index: $0) }
+    }
+
+    /// Textures for an animation, or `[]` if any frame is missing, so the
+    /// caller keeps its legacy visual instead of showing a broken cycle.
+    static func frames(asset: String, anim: String, dir: ArtDirection?) -> [SKTexture] {
+        var names = frameNames(asset: asset, anim: anim, dir: dir)
+        // ASSET_SPEC: the bear's `die` ships front-only.
+        if dir == .bk, let first = names.first, !has(first) {
+            names = frameNames(asset: asset, anim: anim, dir: .fr)
+        }
+        let key = names.first ?? "\(asset)|\(anim)"
+        if let cached = frameCache[key] { return cached }
+        guard !names.isEmpty, names.allSatisfy({ has($0) }) else {
+            frameCache[key] = []
+            return []
+        }
+        let textures = names.map { SKTexture(imageNamed: $0) }
+        frameCache[key] = textures
+        return textures
+    }
+
+    // MARK: Preload
+
+    /// Preloads whichever ASSET_SPEC atlases ship in the bundle (none until
+    /// art drops land). Never blocks; completion runs on the main queue.
+    static func preloadAvailableAtlases(completion: (() -> Void)? = nil) {
+        let available = ArtSpec.atlasNames.filter { atlasShips($0) }
+        guard !available.isEmpty else {
+            completion?()
+            return
+        }
+        SKTextureAtlas.preloadTextureAtlasesNamed(available) { error, _ in
+            DispatchQueue.main.async {
+                if let error {
+                    print("ArtCatalog: atlas preload failed: \(error.localizedDescription)")
+                }
+                completion?()
+            }
+        }
+    }
+
+    /// An atlas ships when one of its known frames resolves.
+    private static func atlasShips(_ atlas: String) -> Bool {
+        if let probe = ArtSpec.atlasProbeIDs[atlas], has(probe) { return true }
+        return ArtSpec.entries.values
+            .filter { $0.atlas == atlas }
+            .compactMap { entry in entry.anims.first.flatMap { frameNames(asset: entry.id, anim: $0.name, dir: .fr).first } }
+            .contains { has($0) }
+    }
+}

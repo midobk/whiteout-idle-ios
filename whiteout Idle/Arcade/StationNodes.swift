@@ -290,13 +290,13 @@ final class CookStation: SKNode {
         shadow.position = CGPoint(x: 0, y: -8)
         addChild(shadow)
 
-        let furnace = SKSpriteNode(imageNamed: "furnace")
+        let furnace = ArtCatalog.sprite("bld_furnace_cold", fallback: "furnace")
         furnace.size = CGSize(width: 150, height: 150)
         furnace.anchorPoint = CGPoint(x: 0.5, y: 0.12)
         addChild(furnace)
 
         let emitter = SKEmitterNode()
-        emitter.particleTexture = SKTexture(imageNamed: "smoke_puff")
+        emitter.particleTexture = ArtCatalog.texture("fx_smoke_puff", fallback: "smoke_puff")
         emitter.particleBirthRate = 0.8
         emitter.particleLifetime = 2.8
         emitter.particleSpeed = 26
@@ -518,8 +518,8 @@ final class ServeTable: SKNode {
         sign.position = CGPoint(x: 52, y: 78)
         addChild(sign)
         let icon = isAnnex
-            ? SKSpriteNode(imageNamed: "arctic_fish")
-            : SKSpriteNode(imageNamed: "meat_cooked")
+            ? ArtCatalog.sprite("res_fish_smoked", fallback: "arctic_fish")
+            : ArtCatalog.sprite("res_meat_cooked", fallback: "meat_cooked")
         icon.size = isAnnex ? CGSize(width: 34, height: 34) : CGSize(width: 30, height: 25)
         icon.position = sign.position
         addChild(icon)
@@ -578,7 +578,7 @@ final class ServeTable: SKNode {
         sign.lineWidth = 2.5
         sign.position = CGPoint(x: 52, y: 78)
         annex.addChild(sign)
-        let fish = SKSpriteNode(imageNamed: "arctic_fish")
+        let fish = ArtCatalog.sprite("ico_fish", fallback: "arctic_fish")
         fish.size = CGSize(width: 34, height: 34)
         fish.position = sign.position
         fish.color = SKColor(red: 0.95, green: 0.52, blue: 0.18, alpha: 1)
@@ -628,7 +628,7 @@ final class IceFisheryNode: SKNode {
                             SKAction.fadeAlpha(to: 0.7, duration: 0)])
         ])))
 
-        let fish = SKSpriteNode(imageNamed: "arctic_fish")
+        let fish = ArtCatalog.sprite("res_fish_raw", fallback: "arctic_fish")
         fish.size = CGSize(width: 68, height: 68)
         fish.position = CGPoint(x: 4, y: 1)
         fish.zPosition = 3
@@ -698,7 +698,7 @@ final class IceFisheryNode: SKNode {
 
         if level > 1 {
             for index in 0..<min(3, level - 1) {
-                let basketFish = SKSpriteNode(imageNamed: "arctic_fish")
+                let basketFish = ArtCatalog.sprite("res_fish_raw", fallback: "arctic_fish")
                 basketFish.size = CGSize(width: 31, height: 31)
                 basketFish.position = CGPoint(x: -45 + CGFloat(index) * 28, y: -36)
                 basketFish.zRotation = CGFloat(index - 1) * 0.12
@@ -981,7 +981,7 @@ private final class ResourcePillNode: SKNode {
         valueLabel.verticalAlignmentMode = .center
         valueLabel.horizontalAlignmentMode = .left
 
-        icon = SKSpriteNode(imageNamed: imageName)
+        icon = ArtCatalog.sprite(ArtSpec.hudIconIDs[imageName] ?? imageName, fallback: imageName)
 
         super.init()
 
@@ -1006,7 +1006,7 @@ private final class ResourcePillNode: SKNode {
     }
 
     func setIcon(_ imageName: String, square: Bool = false) {
-        icon.texture = SKTexture(imageNamed: imageName)
+        icon.texture = ArtCatalog.texture(ArtSpec.hudIconIDs[imageName] ?? imageName, fallback: imageName)
         icon.texture?.filteringMode = .linear
         icon.size = square ? CGSize(width: 18, height: 18) : CGSize(width: 17, height: 15)
     }

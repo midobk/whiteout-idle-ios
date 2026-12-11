@@ -74,6 +74,8 @@ class GameViewController: UIViewController {
         // refreshed. The service is idempotent so the second call
         // is a no-op if the first already started a load.
         RewardedAdProvidingBox.shared.preload()
+        // A2: warm whichever ASSET_SPEC atlases ship (none until art lands).
+        ArtCatalog.preloadAvailableAtlases()
     }
 
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
