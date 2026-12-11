@@ -65,3 +65,10 @@ Use Python 3.12 with Pillow ≥ 13 for the art pipeline. The validator uses
 - `amb_camp_loop.m4a` is stereo 44.1 kHz AAC at 159,916 bps, with an exact 48-second timeline (2,116,800 samples per channel) and a measured −22.00 LUFS. The measured seam step is within the variation of adjacent decoded samples.
 - The lossless `reference/previews/amb_camp_loop_3x.flac` contains three PCM-identical passes of the decoded loop. FFplay completed its 144-second playback. The preview is outside the app target.
 - Validator self-test and full validation with the LaCie ffprobe passed. Original synthesis is recorded in `LICENSES.md`. Next: B8 P1 characters.
+
+## art-drop-05 · 2026-12-11
+
+- Added final hunter, server, runner, brown-coated villager, and storm bear atlases. The 170 frames use the existing rig scales and the manifest's action rates and directions. Hunter and storm bear attacks use impact frame 03. The storm bear's six death frames are front-only.
+- Inspected the five sequences, including the hunter's impact pose, runner's tray, and storm bear's ice crest. The ten walk direction loops passed the frame 07-to-00 check.
+- Validator self-test and catalog validation passed for 764 PNGs. Reduced render color noise in the new pairs to reserve space for the remaining drops. The 170 @3x alpha channels are exact against the aligned source; no visible RGB channel changed by more than 5 levels. Shipped art totals 37,875,899 bytes.
+- To re-export use `--anchor-soles` and the manifest's PNG pair target. Next: B9 P1 buildings.
