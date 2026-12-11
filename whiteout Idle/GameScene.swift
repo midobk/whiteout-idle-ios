@@ -34,7 +34,9 @@ final class GameScene: SKScene {
     /// The player's current world.  Section 4.1 — `camp` is the home
     /// settlement, `expedition` is the live expedition run map.
     private enum WorldMode { case camp, expedition }
-    private var worldMode: WorldMode = .camp
+    private var worldMode: WorldMode = .camp {
+        didSet { if worldMode != oldValue { AudioDirector.shared.setAmbience(expedition: worldMode == .expedition) } }
+    }
     /// True while a fade is running or the chief is being reparented.
     /// Re-entry checks consult this to ignore duplicate transitions.
     private var isWorldTransitioning = false
@@ -257,6 +259,7 @@ final class GameScene: SKScene {
 
     override func didMove(to view: SKView) {
         backgroundColor = SKColor(red: 0.88, green: 0.93, blue: 0.98, alpha: 1.0)
+        AudioDirector.shared.setAmbience(expedition: false)
 
         let cam = SKCameraNode()
         // Keep the chief and nearby work readable on a portrait phone while
@@ -443,6 +446,7 @@ final class GameScene: SKScene {
     }
 
     override func willMove(from view: SKView) {
+        AudioDirector.shared.stopAmbience()
         // Tear down lifecycle observers so a deallocated scene never
         // responds to a stray `.bearRushAppBackgrounded` or
         // `.bearRushRewardEarned` notification. The controller itself
@@ -2011,6 +2015,7 @@ final class GameScene: SKScene {
                     .usesThisTrial: String(economy.hornUsesThisTrial)
                 ]
             )
+            run(SoundManager.shared.action(for: .horn))
             hornBlast.play(on: self) { [weak self] in
                 // After the blast fades, the controller has already
                 // been in .warning for ~0.85s; the warning beat
@@ -2483,6 +2488,7 @@ final class GameScene: SKScene {
             return
         }
         chief.setAxeVisible(true)
+        run(SoundManager.shared.action(for: .swing))
         chief.spinAttack { [weak self] in self?.expeditionBearImpact(on: target) }
     }
 
@@ -2504,7 +2510,7 @@ final class GameScene: SKScene {
     /// toward the Regional Trial ONLY when the trial is active.
     private func expeditionBearImpact(on bear: BearNode) {
         guard let index = expeditionBears.firstIndex(where: { $0.node === bear }) else { return }
-        run(SoundManager.shared.action(for: .tap))
+        run(SoundManager.shared.action(for: .bearHit))
         bear.setFacing(chief.position.x - bear.position.x)
         let away = CGVector(dx: bear.position.x - chief.position.x,
                             dy: bear.position.y - chief.position.y)
@@ -2542,6 +2548,7 @@ final class GameScene: SKScene {
                 if agent.attackCooldown <= 0, !bear.isWindingUpAttack, !bear.isAttacking {
                     agent.attackCooldown = 1.45
                     let direction = chief.position.x - bear.position.x
+                    run(SoundManager.shared.action(for: .bearGrowl))
                     bear.attack(toward: direction, windupDuration: 0.28) { [weak self, weak bear] in
                         guard let self, let bear else { return }
                         self.resolveExpeditionBearAttack(from: bear)
@@ -2952,6 +2959,7 @@ final class GameScene: SKScene {
         if chief.position.y <= bearFenceLineY,
            let index = bears.firstIndex(where: { $0.node.position.distance(to: chief.position) < 100 }) {
             let bear = bears[index].node
+            run(SoundManager.shared.action(for: .swing))
             chief.spinAttack { [weak self] in self?.bearImpact(on: bear) }
             return
         }
@@ -2965,6 +2973,7 @@ final class GameScene: SKScene {
             return
         }
         chief.setAxeVisible(true)
+        run(SoundManager.shared.action(for: .swing))
         chief.swingAxe { [weak self] in self?.treeImpact(on: tree) }
     }
 
@@ -2981,7 +2990,7 @@ final class GameScene: SKScene {
 
     private func treeImpact(on tree: TreeNode) {
         guard tree.standing, chief.canCarryMore(capacity: economy.carryCapacity) else { return }
-        run(SoundManager.shared.action(for: .tap))
+        run(SoundManager.shared.action(for: .chop))
         let felled = tree.chopHit()
         spawnWoodChips(at: tree.position)
         flyPlankToChief(from: CGPoint(x: tree.position.x, y: tree.position.y + 30))
@@ -3006,7 +3015,7 @@ final class GameScene: SKScene {
 
     private func bearImpact(on bear: BearNode) {
         guard let index = bears.firstIndex(where: { $0.node === bear }) else { return }
-        run(SoundManager.shared.action(for: .tap))
+        run(SoundManager.shared.action(for: .bearHit))
         bear.setFacing(chief.position.x - bear.position.x)
         // Knockback away from the chief.
         let away = CGVector(dx: bear.position.x - chief.position.x,
@@ -3137,6 +3146,7 @@ final class GameScene: SKScene {
                 if agent.attackCooldown <= 0, !bear.isWindingUpAttack, !bear.isAttacking {
                     agent.attackCooldown = 1.45
                     let direction = chief.position.x - bear.position.x
+                    run(SoundManager.shared.action(for: .bearGrowl))
                     bear.attack(toward: direction, windupDuration: 0.28) { [weak self, weak bear] in
                         guard let self, let bear else { return }
                         self.resolveBearAttack(from: bear)
@@ -3528,6 +3538,7 @@ final class GameScene: SKScene {
         let chunk = max(1, pad.step.price / 36)
         let taken = economy.drainTowardPad(chunk: chunk)
         guard taken > 0 else { return }
+        run(SoundManager.shared.action(for: .padTick))
 
         cashHUD.setMoney(economy.money)
         pad.setPaid(economy.paidIntoCurrentPad)
@@ -4325,6 +4336,7 @@ final class GameScene: SKScene {
     /// Visual-only bill flight to the HUD chip — used when Economy already
     /// banked the money (e.g. the expedition reward claim).
     private func celebrateCash(from worldPoint: CGPoint, bills: Int) {
+        run(SoundManager.shared.action(for: .cashPickup))
         guard let cam = camera else {
             cashHUD.setMoney(economy.money)
             return

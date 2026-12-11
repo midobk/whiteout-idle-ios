@@ -67,3 +67,9 @@ Alternatives: restore whenever a newer snapshot exists (this risks rolling back 
 - Collision for B buildings comes from the manifest footprint: half width = W × 32 pt + 16, depth = D × 64 × sin 50° + 8, measured from the front-centre origin. Tiers t2/t3 reuse the t1 footprint until their rows ship.
 - Code shadows are drawn only where ASSET_SPEC §5 says "none" (characters, enemies: `fx_shadow_blob`). Stations, buildings and trees keep their baked shadow only.
 - Expedition decor (rocks, pines) keeps its legacy footprint until the P1 `exp_*` art ships, and uses B's art at the B aspect ratio and anchor.
+
+### D-011 (2026-12-11, A) AudioDirector cue mapping (art-drop-04)
+- Each `SoundCue` resolves to its §8.8 file first and its legacy WAV second; `chop`, `swing` and `bearHit` fall back to `tap.wav`. `_01.._03` variants are picked at random.
+- The legacy `crackle` one-shot stays on `crackle.wav`. `amb_camp_loop.m4a` is a 30-90 s loop, so it plays only as the ambience: an AVAudioPlayer loop at 0.35 volume with a 1 s fade, dropping to 40% in the expedition until the P1 `amb_expedition_loop` ships.
+- Repeats are throttled: pad tick 0.1 s; cash, chop and footstep 0.08 s; growl 1.5 s.
+- The toggles read `settings.sound` and `settings.music` (default on). A6 adds the settings UI over these keys.

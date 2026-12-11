@@ -13,14 +13,7 @@ import AVFoundation
 final class SoundManager {
     static let shared = SoundManager()
 
-    enum Cue: String {
-        case tap
-        case footstep
-        case delivery
-        case fireWhoosh
-        case crackle
-        case upgrade
-    }
+    typealias Cue = SoundCue
 
     /// 0 = silent, 1 = full. Cached so callers can change volume in one place.
     var volume: Float = 0.45
@@ -34,6 +27,6 @@ final class SoundManager {
     /// Build an SKAction that plays the named SFX. Skips silently if the
     /// file isn't in the bundle.
     func action(for cue: Cue) -> SKAction {
-        return SKAction.playSoundFileNamed("\(cue.rawValue).wav", waitForCompletion: false)
+        AudioDirector.shared.action(for: cue)
     }
 }
