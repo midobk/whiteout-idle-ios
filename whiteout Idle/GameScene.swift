@@ -241,6 +241,10 @@ final class GameScene: SKScene {
     private var chiefHitCooldown: TimeInterval = 0
     private var combatToastCooldown: TimeInterval = 0
     private var hudRefreshTimer: TimeInterval = 0
+    #if DEBUG
+    private var debugAutoplayVector: CGVector?
+    private var debugLaunchApplied = false
+    #endif
 
     // MARK: - Scene lifecycle
 
@@ -1341,7 +1345,7 @@ final class GameScene: SKScene {
             showToast("SECURE \(regionTitle)\nCaches \(run.claimedCacheIDs.count)/3 • Guards \(run.defeatedGuardIDs.count)/2",
                       duration: 3.6)
         } else if expeditionReward > 0 {
-            earn(expeditionReward, from: chief.position, bills: 6)
+            earn(expeditionReward, from: chief.position, bills: 6, source: .reward)
             run(SKAction.sequence([
                 SKAction.wait(forDuration: 0.45),
                 SKAction.run { [weak self] in
@@ -2081,11 +2085,17 @@ final class GameScene: SKScene {
             }
         }
 
-        switch worldMode {
-        case .camp:
-            updateCamp(dt: dt)
-        case .expedition:
-            updateExpedition(dt: dt)
+        var substeps = 1
+        #if DEBUG
+        substeps = debugHarnessFrame(currentTime: currentTime, dt: dt)
+        #endif
+        for _ in 0..<substeps {
+            switch worldMode {
+            case .camp:
+                updateCamp(dt: dt)
+            case .expedition:
+                updateExpedition(dt: dt)
+            }
         }
         updateCamera(dt: dt)
         updateObjectiveArrow()
@@ -2395,7 +2405,7 @@ final class GameScene: SKScene {
     private func updateExpeditionChief(dt: TimeInterval) {
         guard activeExpeditionLayout != nil else { return }
         let speed = economy.chiefSpeed
-        let velocity = CGVector(dx: joystick.vector.dx * speed, dy: joystick.vector.dy * speed)
+        let velocity = CGVector(dx: moveVector.dx * speed, dy: moveVector.dy * speed)
         let old = chief.position
         var proposed = CGPoint(x: old.x + velocity.dx * CGFloat(dt),
                                y: old.y + velocity.dy * CGFloat(dt))
@@ -2783,7 +2793,7 @@ final class GameScene: SKScene {
 
     private func updateChief(dt: TimeInterval) {
         let speed = economy.chiefSpeed
-        let velocity = CGVector(dx: joystick.vector.dx * speed, dy: joystick.vector.dy * speed)
+        let velocity = CGVector(dx: moveVector.dx * speed, dy: moveVector.dy * speed)
         let old = chief.position
         var proposed = CGPoint(x: old.x + velocity.dx * CGFloat(dt),
                                y: old.y + velocity.dy * CGFloat(dt))
@@ -2990,7 +3000,7 @@ final class GameScene: SKScene {
                                 SKAction.scale(to: 0.5, duration: 0.2)]),
                 SKAction.removeFromParent()
             ]))
-            earn(economy.bearBounty, from: deathPos)
+            earn(economy.bearBounty, from: deathPos, source: .bearBounty)
             for i in 0..<economy.bearMeatDrop {
                 let delay = SKAction.wait(forDuration: 0.1 + Double(i) * 0.12)
                 run(SKAction.sequence([delay, SKAction.run { [weak self] in
@@ -3443,7 +3453,7 @@ final class GameScene: SKScene {
         if sellSoundGate % 3 == 0 {
             run(SoundManager.shared.action(for: .delivery))
         }
-        earn(economy.plankValue, from: Tuning.sellPos)
+        earn(economy.plankValue, from: Tuning.sellPos, source: .plankSale)
     }
 
     // MARK: Buying (pouring cash into the active pad)
@@ -3825,7 +3835,7 @@ final class GameScene: SKScene {
                 let base = requestedFood == .cookedFish ? self.economy.fishPrice : self.economy.mealPrice
                 let streakMultiplier = 1 + min(0.30, Double(self.serviceStreak) * 0.03)
                 self.earn(Int((Double(base) * streakMultiplier).rounded()),
-                          from: villager.position, bills: requestedFood == .cookedFish ? 4 : 3)
+                          from: villager.position, bills: requestedFood == .cookedFish ? 4 : 3, source: .meal)
                 self.economy.recordTrialMealServed()
                 if self.serviceStreak > 0, self.serviceStreak.isMultiple(of: 10) {
                     self.showToast("HOT SERVICE ×\(self.serviceStreak)\nCash bonus +30%", duration: 1.8)
@@ -3961,7 +3971,7 @@ final class GameScene: SKScene {
                     if count > 0 {
                         sellPad.pulse()
                         let representedCount = count * lumberCrewMultiplier(for: helperIndex)
-                        earn(economy.workerIncome(forPlanks: representedCount), from: Tuning.sellPos)
+                        earn(economy.workerIncome(forPlanks: representedCount), from: Tuning.sellPos, source: .workerLumber)
                         economy.recordTrialLumberShipment()
                     }
                     helper.task = .pickTree
@@ -4200,7 +4210,7 @@ final class GameScene: SKScene {
                 ]),
                 SKAction.removeFromParent()
             ]))
-            earn(economy.hunterAutomationBounty, from: location, bills: 2)
+            earn(economy.hunterAutomationBounty, from: location, bills: 2, source: .hunterPatrol)
             hunterMeatReserve += economy.hunterAutomationMeatPerCycle
             spawnMeatChunks(at: location, count: 5)
             bearRespawnTimer = economy.bearRespawnSeconds
@@ -4271,8 +4281,11 @@ final class GameScene: SKScene {
     // MARK: Cash
 
     /// Adds money and flies bill(s) from a world point up to the HUD chip.
-    private func earn(_ amount: Int, from worldPoint: CGPoint, bills: Int = 1) {
+    private func earn(_ amount: Int, from worldPoint: CGPoint, bills: Int = 1, source: IncomeSource) {
         economy.earn(amount)
+        #if DEBUG
+        DebugHarness.shared.recordIncome(amount, source: source)
+        #endif
         celebrateCash(from: worldPoint, bills: bills)
     }
 
@@ -4448,8 +4461,8 @@ final class GameScene: SKScene {
 
     private func updateCamera(dt: TimeInterval) {
         guard let cam = camera else { return }
-        let lead = CGPoint(x: chief.position.x + joystick.vector.dx * 60,
-                           y: chief.position.y + joystick.vector.dy * 60 + 40)
+        let lead = CGPoint(x: chief.position.x + moveVector.dx * 60,
+                           y: chief.position.y + moveVector.dy * 60 + 40)
         cam.position = cam.position.lerped(toward: lead, factor: CGFloat(min(1, dt * 5)))
     }
 
@@ -4775,3 +4788,99 @@ final class GameScene: SKScene {
         showToast("Ad unavailable. Try again later.", duration: 2.4)
     }
 }
+
+// MARK: - Input source (A1)
+
+extension GameScene {
+    /// The movement input for this frame: the player's joystick, or the
+    /// DEBUG autoplay controller while the player is not touching.
+    fileprivate var moveVector: CGVector {
+        #if DEBUG
+        if joystickTouch == nil, let vector = debugAutoplayVector { return vector }
+        #endif
+        return joystick.vector
+    }
+}
+
+#if DEBUG
+// MARK: - Debug harness hooks (A1, DEBUG only)
+
+extension GameScene {
+    /// Runs once per frame. Returns the number of simulation substeps.
+    fileprivate func debugHarnessFrame(currentTime: TimeInterval, dt: TimeInterval) -> Int {
+        let harness = DebugHarness.shared
+        if !debugLaunchApplied {
+            debugLaunchApplied = true
+            debugApplyLaunchOptions()
+        }
+        let scaledDelta = dt * Double(harness.timeScale)
+        if let autoplay = harness.autoplay {
+            debugAutoplayVector = autoplay.vector(for: makeAutoplayWorld(), dt: scaledDelta)
+        }
+        let mode = isWorldTransitioning ? "transition" : (worldMode == .camp ? "camp" : "expedition")
+        harness.frame(currentTime: currentTime, scaledDelta: scaledDelta,
+                      scene: self, economy: economy, mode: mode)
+        return harness.timeScale
+    }
+
+    private func debugApplyLaunchOptions() {
+        let options = DebugHarness.shared.options
+        if options.timeScale > 1 { speed = CGFloat(options.timeScale) }
+        if options.showFPS, let view {
+            view.showsFPS = true
+            view.showsNodeCount = true
+        }
+        if options.expedition {
+            if economy.canEnterUnlockedExpedition, chief.carriedCount == 0 {
+                print("WI_HARNESS expedition entering chapter=\(economy.unlockedExpeditionChapter?.number ?? 0)")
+                beginEnterExpedition()
+            } else {
+                print("WI_HARNESS expedition unavailable (needs an unlocked, unrewarded run and an empty pack)")
+            }
+        }
+    }
+
+    private func makeAutoplayWorld() -> AutoplayWorld {
+        var w = AutoplayWorld()
+        if isWorldTransitioning {
+            w.mode = .transitioning
+            return w
+        }
+        w.chief = chief.position
+        w.carried = chief.carriedCount
+        w.capacity = economy.carryCapacity
+        w.hasPlank = chief.hasItem(.plank)
+        w.hasRawFood = chief.hasItem(.rawMeat)
+        w.hasCookedFood = chief.hasItem(.cookedMeat) || chief.hasItem(.cookedFish)
+        w.chiefHealthFraction = CGFloat(chief.currentHealth) / CGFloat(max(1, chief.maximumHealth))
+        w.money = economy.money
+        if worldMode == .expedition {
+            w.mode = .expedition
+            w.expeditionTarget = expeditionObjectiveTarget()
+            if economy.currentExpeditionRun?.phase == .readyToClaim, let gate = expeditionReturnGate {
+                w.expeditionExitGate = gate.position
+            }
+            return w
+        }
+        w.mode = .camp
+        if let pad = buyPad, let offer = economy.currentStep {
+            w.padPosition = pad.position
+            w.padRemaining = max(0, offer.price - economy.paidIntoCurrentPad)
+            w.padBlocked = economy.frontierTrialActive && !economy.frontierTrialProgress.isReady
+        }
+        w.trees = trees.filter(\.standing).map(\.position)
+        w.bears = bears.map(\.node.position)
+        w.pickups = pickups.map(\.node.position)
+        w.hasCookStation = cookStation != nil
+        w.cookedReady = cookStation?.cookedCount ?? 0
+        w.hasServeTable = serveTable != nil
+        w.tableHasRoom = serveTable?.hasRoomForMeal ?? false
+        w.firePos = Tuning.firePos
+        w.tablePos = Tuning.tablePos
+        w.sellPos = Tuning.sellPos
+        w.campRect = Tuning.campRect(tier: economy.campTier)
+        w.gateHalfWidth = Tuning.gateHalfWidth
+        return w
+    }
+}
+#endif

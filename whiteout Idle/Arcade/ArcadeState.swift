@@ -10,6 +10,12 @@
 import CoreGraphics
 import Foundation
 
+/// Where a cash payout came from (income attribution for telemetry,
+/// balancing and analytics).
+enum IncomeSource {
+    case plankSale, bearBounty, meal, workerLumber, hunterPatrol, reward
+}
+
 enum CarryKind {
     case plank
     case rawMeat

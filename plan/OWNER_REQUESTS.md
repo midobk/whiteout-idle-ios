@@ -10,3 +10,4 @@ Things only the owner can do (AUTOPILOT_RULES §6). One line each: what, why, wh
 
 ## Requests
 - 2026-12-10 A0 | A Xcode user-data file is tracked in the public repo since the initial snapshot: `whiteout Idle.xcodeproj/xcuserdata/<your-mac-username>.xcuserdatad/xcschemes/xcschememanagement.plist`. Its path shows your macOS account name. It is not a secret, and git history would keep it anyway. Under your no-deletion override, A has left it in place. Reply "untrack xcuserdata" and A will `git rm --cached` it (local file kept). Nothing is blocked.
+- 2026-12-10 A1 | iPhone 14 went "unavailable" in CoreDevice at about 20:01 (it was paired and working at 19:46). Please connect, unlock and trust it when convenient. Blocked: VC-4 re-runs (needed for A3 device checks, A5, A12, A15 pilot and A16). Other work continues.

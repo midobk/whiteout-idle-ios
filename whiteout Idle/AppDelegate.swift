@@ -15,6 +15,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        #if DEBUG
+        // A1: must run before anything touches Economy.shared.
+        DebugHarness.shared.applyAtLaunch()
+        #endif
+
         // Bootstrap Google Mobile Ads. This must run on the main thread and
         // BEFORE any `RewardedAd.load(...)` call. The completion handler
         // is for diagnostic logging only; it does NOT block ad loading —

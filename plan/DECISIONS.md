@@ -18,3 +18,13 @@ Why: the device type requested in A0 exists; no substitution needed.
 Alternatives: none.
 Revisit if: the runtime is removed.
 
+### D-003 (2026-12-10, A) Debug harness never rewrites the owner's device save
+Why: `-startChapter` replays real purchases and would overwrite the owner's save on the iPhone, so like `-resetSave` it is simulator-only (refused on device with a `WI_HARNESS ... REFUSED` line). On device `-autoplay` also never pours money into pads, so a VC-4 run cannot spend the owner's progress. It still chops, sells and hunts, which is ordinary play.
+Alternatives: a separate UserDefaults suite for DEBUG device runs (revisit after A3's `Economy(defaults:)` refactor).
+Revisit if: the owner wants full autoplay progression on device. A3's injectable defaults make an isolated device save possible.
+
+### D-004 (2026-12-10, A) Harness design choices
+Why: `-timeScale N` runs N simulation substeps per frame (dt stays capped at 1/20 s, so collisions stay stable) and sets `scene.speed = N` so SKAction-timed impacts keep pace. Income attribution: `ipm_chief` = plank sales + bear bounties + meals; `ipm_auto` = lumber crew + hunter patrol; expedition rewards are excluded from both. The 60 s window is in game time. The telemetry line appends `fstep gt ts mode` after the required fields. `-startChapter N` advances until `frontierChapter == N` by replaying real pad, trial and expedition APIs. `-expedition 1` needs an unlocked, unrewarded run: the first one exists from `-startChapter 4`, since Ch3's OPEN FRONTIER unlocks it.
+Alternatives: scaling dt directly (unstable collisions at 8x).
+Revisit if: A4 calibration needs a different income split.
+
