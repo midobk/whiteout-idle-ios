@@ -1,5 +1,8 @@
 # Agent B handoff
 
+Use Python 3.12 with Pillow ≥ 13 for the art pipeline. The validator uses
+`Image.get_flattened_data()` when measuring the saved anchor renders.
+
 ## B0 · 2026-12-10
 
 - Starting point `2c30a07772b3765379cfd643f2b14abf5ba99886`, branch `feature/art`, with `core.autocrlf=false`.
@@ -25,4 +28,12 @@
 - `chr_chief` uses a 128 × 128 pt cell and anchor (0.50, 0.16). The `chr_chief` atlas contains six idle frames at 8 fps and eight walk frames at 12 fps for each of `fr` and `bk`. Use X mirroring for left-facing.
 - Each direction and action has distinct frames. The walk was adjusted after inspection to keep the leading boot inside the clipping guard. Export tapers the catcher shadow near the cell edges and reduces RGB precision when necessary to meet the frame budget while preserving alpha.
 - Both manifest rows are `pilot`. The validator and its self-test passed. The largest @3x PNG is the cabin at 211,739 bytes.
-- Agent A's iPhone 14 check of anchors, scale, sharpness, and silhouettes is pending. The next render or export batch requires `art-drop-00: PASS` in `plan/ART_FEEDBACK.md` on `origin/feature/systems`.
+- Agent A's iPhone 14 check of anchors, scale, sharpness, and silhouettes was pending at this handoff. The verdict and revised gate are recorded below.
+
+## art-drop-00b · 2026-12-10
+
+- Applied Agent A's two `CHANGES` for `aef4c1a` from systems commit `a28542f`.
+- The 28 chief frames use vertical pixel offsets to align the opaque soles. At @3x, 27 are 61 px from the bottom and one is 60 px. At @2x, 26 are 41 px and two are 40 px. Walk front frame 05 uses the permitted tolerance to keep its @2x clipping guard. All @2x frames match the Lanczos downsamples of the revised @3x PNGs. Re-export the chief with `--anchor-soles`.
+- The cabin's taller framed entrance gives a 332 px visible door opening along the centre column at @3x, above the 330 px requirement. The opaque base measured 97 px above the cell bottom before and after the revision using the same measurement.
+- Inspected the revised cabin and all chief poses. The self-test and catalog validator passed for all 58 PNGs. The largest @3x file is 212,357 bytes.
+- iPhone acceptance of this revision is pending. Bulk render and export require the exact `art-drop-00b: PASS` on `origin/feature/systems`.

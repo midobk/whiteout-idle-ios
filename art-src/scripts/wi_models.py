@@ -113,21 +113,28 @@ def cabin(root):
         block('Chimney course', (-1.04, 1.83, 2.40 + .2*k), (.49, .54, .047), 'C9D9EA', root)
     block('Chimney crown', (-1.04, 1.83, 3.04), (.60, .62, .16), '1E2A3A', root, .04)
     block('Chimney frost', (-1.10, 1.87, 3.12), (.48, .47, .09), snow, root, .04)
-    block('Top step', (0, .10, .16), (1.14, .32, .16), frame, root, .028)
+    block('Top step', (0, .06, .16), (1.14, .42, .16), frame, root, .028)
     block('Bottom step', (0, .025, .065), (1.30, .29, .13), '8A96A3', root, .031)
-    block('Door casing', (0, .092, 1.10), (.97, .23, 1.96), frame, root, .038, .016)
-    block('Door', (0, -.046, 1.08), (.78, .065, 1.84), '2F5D50', root, .025)
-    for x in (-.23, 0, .23):
-        block('Door plank seam', (x, -.084, 1.08), (.022, .025, 1.78), '1F3F38', root, .005)
-    block('Door latch', (.28, -.112, .97), (.09, .063, .09), 'FFC94A', root, .018)
+    block('Door casing', (0, -.025, 1.65), (1.10, .23, 2.96), frame, root, .038, .016)
+    block('Door', (0, -.158, 1.65), (.92, .065, 2.82), '2F5D50', root, .025)
+    for x in (-.30, -.10, .10, .30):
+        block('Door plank seam', (x, -.195, 1.65), (.022, .025, 2.75), '1F3F38', root, .005)
+    block('Door latch', (.33, -.222, 1.12), (.09, .063, .09), 'FFC94A', root, .018)
+    for side in (-1, 1):
+        strut('Entry gable roof', (side*.64,-.01,3.08), (0,-.01,3.38),
+              .11, .61, roof, root, .019)
+        strut('Entry gable rake', (side*.65,-.319,3.08), (0,-.319,3.38),
+              .078, .075, frame, root, ink=.016)
+    mesh('Entry gable',
+         [(-.57,-.278,3.075),(.57,-.278,3.075),(0,-.278,3.35)], [(0,1,2)], wood, root)
     for x in (-1.10, 1.10):
         block('Window trim', (x, .153, 1.05), (.64, .18, .58), frame, root, .045, .016)
         block('Warm glass', (x, .05, 1.05), (.47, .034, .43), enamel(), root, .021)
         block('Mullion', (x, .016, 1.05), (.054, .05, .46), frame, root, .01)
         block('Sash', (x, .014, 1.05), (.49, .045, .055), frame, root, .01)
         block('Snowy sill', (x, .032, .79), (.66, .21, .063), snow, root, .026)
-    block('Blue camp crest', (0, .064, 2.27), (.33, .135, .30), '3E7CB1', root, .06, .016)
-    mesh('Mountain inlay', [(-.13,-.012,2.205),(.13,-.012,2.205),(0,-.012,2.352)],
+    block('Blue camp crest', (0, -.296, 3.19), (.20, .070, .17), '3E7CB1', root, .035, .016)
+    mesh('Mountain inlay', [(-.068,-.334,3.151),(.068,-.334,3.151),(0,-.334,3.228)],
          [(0,1,2)], snow, root)
     for obj in root.children:
         obj.location.y += .12
