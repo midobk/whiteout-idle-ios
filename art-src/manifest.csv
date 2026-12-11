@@ -12,6 +12,14 @@ enm_bear,enemy,enm_bear,224,224,0.5,0.28,"fr,bk",idle:6:8;walk:8:10;attack:6:12:
 fx_shadow_blob,fx,fx,64,32,0.5,0.5,,,"CharacterGroundShadow shapes, building_shadow.png",P0,final,art-drop-02,
 fx_smoke_puff,fx,fx,64,64,0.5,0.5,,,smoke_puff.png,P0,final,art-drop-02,
 gnd_camp,ground,,1024,1024,0.5,0.5,,,"snow_ground_v2.png, snow_ground.png, snow_tile.png",P0,final,art-drop-02,"Periodic tile, 1024×1024 pixels at single scale."
+ico_ad,ui,ui,64,64,0.5,0.5,,,rewarded ad play glyph,P0,final,art-drop-03,Blender icon with an 88% safe area.
+ico_cash,ui,ui,64,64,0.5,0.5,,,CashHUD cash mark,P0,final,art-drop-03,Blender icon with an 88% safe area.
+ico_gear,ui,ui,64,64,0.5,0.5,,,settings gear glyph,P0,final,art-drop-03,Blender icon with an 88% safe area.
+ico_lock,ui,ui,64,64,0.5,0.5,,,BuyPadNode locked mark,P0,final,art-drop-03,Blender icon with an 88% safe area.
+ico_meal,ui,ui,64,64,0.5,0.5,,,meat_cooked.png,P0,final,art-drop-03,Blender icon with an 88% safe area.
+ico_meat,ui,ui,64,64,0.5,0.5,,,meat_raw.png,P0,final,art-drop-03,Blender icon with an 88% safe area.
+ico_plank,ui,ui,64,64,0.5,0.5,,,wood_bundle.png,P0,final,art-drop-03,Blender icon with an 88% safe area.
+ico_shop,ui,ui,64,64,0.5,0.5,,,shop entry glyph,P0,final,art-drop-03,Blender icon with an 88% safe area.
 prp_buypad_active,decal,prp_camp,192,192,0.5,0.5,,,BuyPadNode shapes,P0,final,art-drop-02,Footprint 1.59 W × 1.21 D m.
 prp_buypad_locked,decal,prp_camp,192,192,0.5,0.5,,,BuyPadNode shapes,P0,final,art-drop-02,Footprint 1.59 W × 1.21 D m.
 prp_cookstation,station,prp_camp,192,192,0.5,0.15,,cook:4:8,CookStation shapes,P0,final,art-drop-02,Footprint 1.48 W × 1.25 D m.
@@ -32,3 +40,13 @@ res_fish_smoked,resource,res_items,48,48,0.5,0.5,,,arctic_fish.png,P0,final,art-
 res_meat_cooked,resource,res_items,48,48,0.5,0.5,,,meat_cooked.png,P0,final,art-drop-02,
 res_meat_raw,resource,res_items,48,48,0.5,0.5,,,meat_raw.png,P0,final,art-drop-02,
 res_plank,resource,res_items,48,48,0.5,0.5,,,wood_bundle.png,P0,final,art-drop-02,
+ui_arrow_objective,ui,ui,64,64,0.5,0.5,,,objective arrow shapes,P0,final,art-drop-03,Downward arrow in neutral rotation.
+ui_btn_ad_9,ui,ui,96,64,0.5,0.5,,,Rewarded ad button shapes,P0,final,art-drop-03,Insets 24 pt. Left glyph space.
+ui_btn_close,ui,ui,56,56,0.5,0.5,,,Popup close button shapes,P0,final,art-drop-03,
+ui_btn_primary_9,ui,ui,96,64,0.5,0.5,,,Primary button shapes,P0,final,art-drop-03,Insets 24 pt.
+ui_btn_secondary_9,ui,ui,96,64,0.5,0.5,,,Secondary button shapes,P0,final,art-drop-03,Insets 24 pt.
+ui_hand_hint,ui,ui,96,96,0.5,0.5,,,Tutorial finger shapes,P0,final,art-drop-03,
+ui_joystick_base,ui,ui,160,160,0.5,0.5,,,JoystickNode shapes,P0,final,art-drop-03,
+ui_joystick_knob,ui,ui,72,72,0.5,0.5,,,JoystickNode shapes,P0,final,art-drop-03,
+ui_panel_9,ui,ui,96,96,0.5,0.5,,,"Popups, CashHUD shapes",P0,final,art-drop-03,Insets 32 pt.
+ui_pill_9,ui,ui,64,40,0.5,0.5,,,HUD counters,P0,final,art-drop-03,Insets 18 pt.
