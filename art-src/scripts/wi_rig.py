@@ -62,13 +62,25 @@ def outline():
 
 
 def outlined(obj, thickness=.016):
-    obj.data.materials.append(outline())
+    ink = outline()
+    obj.data.materials.append(ink)
     modifier = obj.modifiers.new('Inverted hull', 'SOLIDIFY')
     modifier.thickness = thickness
     modifier.offset = 1
     modifier.use_flip_normals = True
     modifier.material_offset = len(obj.data.materials) - 1
     modifier.material_offset_rim = modifier.material_offset
+    # Orient both evaluated surfaces for lighting and the backface-only shader.
+    group = bpy.data.node_groups.get('WI Surface Orientation')
+    if group is None:
+        group = bpy.data.node_groups.new('WI Surface Orientation', 'GeometryNodeTree')
+        group.interface.new_socket(name='Geometry', in_out='INPUT', socket_type='NodeSocketGeometry')
+        group.interface.new_socket(name='Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry')
+        nodes, links = group.nodes, group.links
+        flip = nodes.new('GeometryNodeFlipFaces')
+        links.new(nodes.new('NodeGroupInput').outputs['Geometry'], flip.inputs['Mesh'])
+        links.new(flip.outputs['Mesh'], nodes.new('NodeGroupOutput').inputs['Geometry'])
+    obj.modifiers.new('Orient surfaces for lighting and ink', 'NODES').node_group = group
     return obj
 
 
