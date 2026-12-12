@@ -73,3 +73,10 @@ Alternatives: restore whenever a newer snapshot exists (this risks rolling back 
 - The legacy `crackle` one-shot stays on `crackle.wav`. `amb_camp_loop.m4a` is a 30-90 s loop, so it plays only as the ambience: an AVAudioPlayer loop at 0.35 volume with a 1 s fade, dropping to 40% in the expedition until the P1 `amb_expedition_loop` ships.
 - Repeats are throttled: pad tick 0.1 s; cash, chop and footstep 0.08 s; growl 1.5 s.
 - The toggles read `settings.sound` and `settings.music` (default on). A6 adds the settings UI over these keys.
+
+### D-012 (2026-12-12, A) Expedition art placement (art-drop-07)
+- Layout obstacles keep their collision rectangles unchanged. B's props are chosen by type prefix and region (`ArtSpec.expeditionObstacleArt`). Unknown prefixes rotate through the region's three props by suffix letter.
+- A wide footprint is drawn as `round(width / (1.6 × height))` copies. Each copy's solid body (about 0.53 of the cell) spans its share of the footprint, capped at 1.2× the 192-pt cell. The ground contact sits 8 pt inside the footprint's front edge.
+- The gates keep the legacy post centres (trailhead ±72 pt, return gate ±60 pt), so the cell is scaled by 2 × centre / 0.432. The return gate comes out at 278 pt, close to the 288-pt spec; the trailhead comes out at 333 pt. Caption plates, labels and the secured pool stay.
+- The cache uses the spec 128-pt cell. Pry progress drives `exp_cache_open_00..05`, and a secured cache shows `exp_cache_secured`.
+- Biome decorations reuse the region props at 0.6× the cell. Footprint decals and frostwood pines keep their existing visuals.

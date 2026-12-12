@@ -2357,7 +2357,7 @@ final class GameScene: SKScene {
         // 3. Obstacles.  Every one is a solid rectangle the chief and
         //    bears cannot walk through.
         for obstacle in layout.obstacles {
-            let node = ExpeditionObstacleNode(obstacle: obstacle)
+            let node = ExpeditionObstacleNode(obstacle: obstacle, regionID: run.regionID)
             expeditionPropLayer.addChild(node)
             expeditionObstacles.append(node)
         }

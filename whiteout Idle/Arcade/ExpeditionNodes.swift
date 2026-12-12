@@ -19,6 +19,26 @@ import SpriteKit
 /// The camp-world arch beyond the existing outdoor trail.  Visual only —
 /// the entry trigger lives in `GameScene.updateChief` and the persistent
 /// state lives in `Economy`.  The caption is filled in by the scene.
+// MARK: - Expedition art (A15, art-drop-07)
+
+/// Hides a legacy shape-built node's drawing (keeping `keep`) and adds B's
+/// sprite with its ground contact at `contactY`. Returns nil without the art.
+@MainActor
+@discardableResult
+func replaceExpeditionShapes(in node: SKNode, artID: String, category: ArtCategory,
+                             artWidth: CGFloat, contactY: CGFloat, keep: [SKNode]) -> SKSpriteNode? {
+    guard ArtCatalog.has(artID) else { return nil }
+    for child in node.children where !keep.contains(where: { $0 === child }) {
+        child.isHidden = true
+    }
+    let sprite = ArtCatalog.specSprite(artID, category: category, fallback: artID,
+                                       legacySize: category.cell, artWidth: artWidth)
+    sprite.position = CGPoint(x: 0, y: contactY)
+    sprite.zPosition = 4
+    node.addChild(sprite)
+    return sprite
+}
+
 final class ExpeditionTrailheadNode: SKNode {
     let collisionLeftX: CGFloat
     let collisionRightX: CGFloat
@@ -158,6 +178,11 @@ final class ExpeditionTrailheadNode: SKNode {
             label.setScale(168 / label.frame.width)
         }
         addChild(label)
+        // B's gate: posts at ±0.216 of the cell, so the cell is scaled to keep
+        // them on the legacy post centres (±72 pt); contact on the post base.
+        replaceExpeditionShapes(in: self, artID: "exp_trailhead", category: .expeditionStructure,
+                                artWidth: 144 / 0.432, contactY: -47,
+                                keep: [plate, plateInset, label])
     }
 
     required init?(coder aDecoder: NSCoder) { fatalError("init(coder:) not used") }
@@ -259,6 +284,11 @@ final class ExpeditionReturnGateNode: SKNode {
         securedGlow.zPosition = 1
         securedGlow.alpha = 0
         addChild(securedGlow)
+        // B's arch: posts on the legacy ±60 pt centres; the green secured pool,
+        // the caption plate and its label stay.
+        replaceExpeditionShapes(in: self, artID: "exp_returngate", category: .expeditionStructure,
+                                artWidth: 120 / 0.432, contactY: -40,
+                                keep: [securedGlow, plate, label])
     }
 
     required init?(coder aDecoder: NSCoder) { fatalError("init(coder:) not used") }
@@ -304,6 +334,9 @@ final class ExpeditionCacheNode: SKNode {
     private let glow: SKShapeNode
     private let openRing = SKShapeNode()
     private(set) var secured = false
+    /// A15 (art-drop-07): locked / open_00..05 / secured frames.
+    private var artSprite: SKSpriteNode?
+    private var openFrames: [SKTexture] = []
 
     init(id: String) {
         self.cacheID = id
@@ -375,6 +408,14 @@ final class ExpeditionCacheNode: SKNode {
         openRing.position = CGPoint(x: 0, y: 4)
         openRing.zPosition = 6
         addChild(openRing)
+
+        // Spec scale: the 128-pt cell's chest is 67 pt wide (legacy 64).
+        artSprite = replaceExpeditionShapes(in: self, artID: "exp_cache_locked", category: .cache,
+                                            artWidth: 128, contactY: -22, keep: [glow, openRing])
+        if artSprite != nil {
+            openFrames = ArtCatalog.frames(asset: "exp_cache_open", anim: "", dir: nil)
+            openRing.position = CGPoint(x: 0, y: 14)
+        }
     }
 
     required init?(coder aDecoder: NSCoder) { fatalError("init(coder:) not used") }
@@ -382,6 +423,14 @@ final class ExpeditionCacheNode: SKNode {
     /// 0…1 pry-open progress.  Zero hides the ring entirely.
     func setOpeningProgress(_ fraction: CGFloat) {
         let clamped = max(0, min(1, fraction))
+        if let artSprite, !secured {
+            // The lid creaks open with the pry progress (6 frames).
+            if clamped > 0, !openFrames.isEmpty {
+                artSprite.texture = openFrames[min(openFrames.count - 1, Int(clamped * CGFloat(openFrames.count)))]
+            } else {
+                artSprite.texture = ArtCatalog.texture("exp_cache_locked", fallback: "exp_cache_locked")
+            }
+        }
         guard clamped > 0 else {
             openRing.path = nil
             return
@@ -396,6 +445,8 @@ final class ExpeditionCacheNode: SKNode {
 
     func setSecured(_ secured: Bool) {
         self.secured = secured
+        artSprite?.texture = ArtCatalog.texture(secured ? "exp_cache_secured" : "exp_cache_locked",
+                                                fallback: "exp_cache_locked")
         body.fillColor = secured
             ? SKColor(red: 0.20, green: 0.32, blue: 0.18, alpha: 1)
             : SKColor(red: 0.32, green: 0.18, blue: 0.08, alpha: 1)
@@ -428,7 +479,7 @@ final class ExpeditionObstacleNode: SKNode {
     /// bounds; the scene trusts this when resolving collisions.
     let collisionRect: CGRect
 
-    init(obstacle: ExpeditionObstacleRect) {
+    init(obstacle: ExpeditionObstacleRect, regionID: String? = nil) {
         self.obstacleID = obstacle.id
         self.collisionRect = obstacle.rect
         super.init()
@@ -476,6 +527,31 @@ final class ExpeditionObstacleNode: SKNode {
         shadow.position = CGPoint(x: center.x, y: center.y - visualRect.height * 0.55)
         shadow.zPosition = 2.4
         addChild(shadow)
+
+        if let regionID, let artID = ArtSpec.expeditionObstacleArt(regionID: regionID, obstacleID: obstacle.id) {
+            addArt(artID, in: visualRect)
+        }
+    }
+
+    /// A15 (art-drop-07): B's region prop, repeated along wide footprints.
+    /// Each copy's solid body (about 0.53 of the cell) spans its share of the
+    /// footprint, capped at 1.2× the 192-pt spec cell; the ground contact
+    /// sits 8 pt inside the footprint's front edge (D-012).
+    private func addArt(_ artID: String, in rect: CGRect) {
+        guard ArtCatalog.has(artID) else { return }
+        children.forEach { $0.isHidden = true }
+        let copies = max(1, Int((rect.width / (rect.height * 1.6)).rounded()))
+        let share = rect.width / CGFloat(copies)
+        let cellWidth = min(ArtCategory.expeditionObstacle.cell.width * 1.2, share / 0.53)
+        for index in 0..<copies {
+            let sprite = ArtCatalog.specSprite(artID, category: .expeditionObstacle, fallback: artID,
+                                               legacySize: ArtCategory.expeditionObstacle.cell,
+                                               artWidth: cellWidth)
+            let jitter: CGFloat = index % 2 == 0 ? 0 : 6
+            sprite.position = CGPoint(x: rect.minX + share * (CGFloat(index) + 0.5), y: rect.minY + 8 + jitter)
+            sprite.zPosition = 3 - CGFloat(index % 2) * 0.05
+            addChild(sprite)
+        }
     }
 
     required init?(coder aDecoder: NSCoder) { fatalError("init(coder:) not used") }
@@ -542,12 +618,29 @@ enum BiomePropBuilder {
                 let angle = (CGFloat(propIndex) / CGFloat(propCount)) * .pi * 2
                 let radius: CGFloat = 56 + CGFloat((propIndex * 13) % 36)
                 let offset = CGPoint(x: cos(angle) * radius, y: sin(angle) * radius)
-                let prop = makeProp(for: descriptor, index: clusterIndex + propIndex)
+                let prop = artProp(for: descriptor, index: clusterIndex + propIndex)
+                    ?? makeProp(for: descriptor, index: clusterIndex + propIndex)
                 prop.position = CGPoint(x: center.x + offset.x, y: center.y + offset.y)
                 prop.zPosition = 2 + CGFloat(propIndex % 3) * 0.1
                 layer.addChild(prop)
             }
         }
+    }
+
+    /// A15 (art-drop-07): decorations reuse the region's three props at 0.6×
+    /// the spec cell. Footprint decals (variant 3) and frostwood's pines keep
+    /// their existing visuals.
+    private static func artProp(for descriptor: ExpeditionLayoutDescriptor, index: Int) -> SKNode? {
+        let variant = index % 5
+        if variant == 3 { return nil }
+        if descriptor.regionID == "frostwood", variant == 0 || variant == 2 { return nil }
+        let probe = ["a", "b", "c"][index % 3]
+        guard let artID = ArtSpec.expeditionObstacleArt(regionID: descriptor.regionID,
+                                                        obstacleID: "decor.\(probe)"),
+              ArtCatalog.has(artID) else { return nil }
+        return ArtCatalog.specSprite(artID, category: .expeditionObstacle, fallback: artID,
+                                     legacySize: ArtCategory.expeditionObstacle.cell,
+                                     artWidth: ArtCategory.expeditionObstacle.cell.width * 0.6)
     }
 
     private static func makeProp(for descriptor: ExpeditionLayoutDescriptor, index: Int) -> SKNode {

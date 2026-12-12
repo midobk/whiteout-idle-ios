@@ -179,6 +179,36 @@ nonisolated enum ArtSpec {
     }
 
     /// Short art name for each frontier region (ground tiles, obstacles).
+    /// A15 (art-drop-07): B's three obstacle props per region (ASSET_SPEC
+    /// §8.4), picked by the layout obstacle's type prefix. Unknown prefixes
+    /// rotate through the region's three props by suffix letter (D-012).
+    static func expeditionObstacleArt(regionID: String, obstacleID: String) -> String? {
+        let table: [String: (props: [String], byPrefix: [String: String])] = [
+            "frostwood": (["pinecluster", "drift", "rangerlantern"],
+                          ["tree": "pinecluster", "drift": "drift", "rock": "drift", "log": "rangerlantern"]),
+            "icefall_pass": (["iceshelf", "iceshard", "streamrock"],
+                             ["shelf": "iceshelf", "ice": "iceshard", "rock": "streamrock", "log": "streamrock"]),
+            "aurora_basin": (["crystal", "surveyflag", "crescentwall"],
+                             ["barrier": "crescentwall", "crystal": "crystal", "flag": "surveyflag"]),
+            "whiteout_ridge": (["deadpines", "snowwall", "windrock"],
+                               ["snowwall": "snowwall", "pine": "deadpines", "ridge": "windrock"]),
+            "glacial_crown": (["icearch", "palerock", "frozenpillar"],
+                              ["crown": "frozenpillar", "arch": "icearch", "rock": "palerock"]),
+            "polar_night": (["darkrock", "lanternpool", "starcrystal"],
+                            ["island": "darkrock", "drift": "darkrock", "rock": "starcrystal"])
+        ]
+        let regionNames = ["frostwood": "frostwood", "icefall_pass": "icefall", "aurora_basin": "aurora",
+                           "whiteout_ridge": "ridge", "glacial_crown": "crown", "polar_night": "polarnight"]
+        guard let entry = table[regionID], let region = regionNames[regionID] else { return nil }
+        let parts = obstacleID.split(separator: ".")
+        let prefix = parts.first.map(String.init) ?? obstacleID
+        let suffix = parts.last.flatMap { $0.unicodeScalars.first?.value } ?? 0
+        var name = entry.byPrefix[prefix] ?? entry.props[Int(suffix) % entry.props.count]
+        // Polar night alternates its two small props so rock rows don't repeat.
+        if regionID == "polar_night", prefix == "rock", suffix % 2 == 0 { name = "lanternpool" }
+        return "exp_\(region)_\(name)"
+    }
+
     static func regionArtName(_ region: FrontierRegion) -> String {
         switch region {
         case .frostwood: return "frostwood"
