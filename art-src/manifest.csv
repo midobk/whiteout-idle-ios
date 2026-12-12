@@ -36,10 +36,39 @@ chr_villager_a,character,chr_villager_a,128,128,0.5,0.16,"fr,bk",idle:4:6;walk:8
 chr_villager_b,character,chr_villager_b,128,128,0.5,0.16,"fr,bk",idle:4:6;walk:8:12;cheer:4:10,worker.png (VillagerNode),P1,final,art-drop-05,1.7 m. Brown coat. Export with --anchor-soles. PNG pair target 65000 bytes.
 enm_bear,enemy,enm_bear,224,224,0.5,0.28,"fr,bk",idle:6:8;walk:8:10;attack:6:12:03;die:6:12,polar_bear.png,P0,final,art-drop-01,"2.6 m long, 1.3 m at shoulder. Export with --anchor-soles. Front-only die, use fr or mirror for left."
 enm_bear_storm,enemy,enm_bear_storm,224,224,0.5,0.28,"fr,bk",idle:6:8;walk:8:10;attack:6:12:03;die:6:12,polar_bear.png (expedition guards),P1,final,art-drop-05,Ice crest and emissive eyes. Attack impact 03. Front-only die. Export with --anchor-soles. PNG pair target 148000 bytes.
+exp_aurora_crescentwall,obstacle,exp_aurora,192,192,0.5,0.12,,,ExpeditionObstacleNode / BiomePropBuilder shapes,P1,final,art-drop-07,
+exp_aurora_crystal,obstacle,exp_aurora,192,192,0.5,0.12,,,ExpeditionObstacleNode / BiomePropBuilder shapes,P1,final,art-drop-07,
+exp_aurora_surveyflag,obstacle,exp_aurora,192,192,0.5,0.12,,,ExpeditionObstacleNode / BiomePropBuilder shapes,P1,final,art-drop-07,
+exp_cache,cache,exp_common,128,128,0.5,0.12,,open:6:12,ExpeditionCacheNode shapes,P1,final,art-drop-07,
+exp_cache_locked,cache,exp_common,128,128,0.5,0.12,,,ExpeditionCacheNode shapes,P1,final,art-drop-07,
+exp_cache_secured,cache,exp_common,128,128,0.5,0.12,,,ExpeditionCacheNode shapes,P1,final,art-drop-07,
+exp_crown_frozenpillar,obstacle,exp_crown,192,192,0.5,0.12,,,ExpeditionObstacleNode / BiomePropBuilder shapes,P1,final,art-drop-07,
+exp_crown_icearch,obstacle,exp_crown,192,192,0.5,0.12,,,ExpeditionObstacleNode / BiomePropBuilder shapes,P1,final,art-drop-07,
+exp_crown_palerock,obstacle,exp_crown,192,192,0.5,0.12,,,ExpeditionObstacleNode / BiomePropBuilder shapes,P1,final,art-drop-07,
+exp_frostwood_drift,obstacle,exp_frostwood,192,192,0.5,0.12,,,ExpeditionObstacleNode / BiomePropBuilder shapes,P1,final,art-drop-07,
+exp_frostwood_pinecluster,obstacle,exp_frostwood,192,192,0.5,0.12,,,ExpeditionObstacleNode / BiomePropBuilder shapes,P1,final,art-drop-07,
+exp_frostwood_rangerlantern,obstacle,exp_frostwood,192,192,0.5,0.12,,,ExpeditionObstacleNode / BiomePropBuilder shapes,P1,final,art-drop-07,
+exp_icefall_iceshard,obstacle,exp_icefall,192,192,0.5,0.12,,,ExpeditionObstacleNode / BiomePropBuilder shapes,P1,final,art-drop-07,
+exp_icefall_iceshelf,obstacle,exp_icefall,192,192,0.5,0.12,,,ExpeditionObstacleNode / BiomePropBuilder shapes,P1,final,art-drop-07,
+exp_icefall_streamrock,obstacle,exp_icefall,192,192,0.5,0.12,,,ExpeditionObstacleNode / BiomePropBuilder shapes,P1,final,art-drop-07,
+exp_polarnight_darkrock,obstacle,exp_polarnight,192,192,0.5,0.12,,,ExpeditionObstacleNode / BiomePropBuilder shapes,P1,final,art-drop-07,
+exp_polarnight_lanternpool,obstacle,exp_polarnight,192,192,0.5,0.12,,,ExpeditionObstacleNode / BiomePropBuilder shapes,P1,final,art-drop-07,
+exp_polarnight_starcrystal,obstacle,exp_polarnight,192,192,0.5,0.12,,,ExpeditionObstacleNode / BiomePropBuilder shapes,P1,final,art-drop-07,
+exp_returngate,expedition,exp_common,288,288,0.5,0.08,,,ExpeditionReturnGateNode shapes,P1,final,art-drop-07,
+exp_ridge_deadpines,obstacle,exp_ridge,192,192,0.5,0.12,,,ExpeditionObstacleNode / BiomePropBuilder shapes,P1,final,art-drop-07,
+exp_ridge_snowwall,obstacle,exp_ridge,192,192,0.5,0.12,,,ExpeditionObstacleNode / BiomePropBuilder shapes,P1,final,art-drop-07,
+exp_ridge_windrock,obstacle,exp_ridge,192,192,0.5,0.12,,,ExpeditionObstacleNode / BiomePropBuilder shapes,P1,final,art-drop-07,
+exp_trailhead,expedition,exp_common,288,288,0.5,0.08,,,ExpeditionTrailheadNode shapes,P1,final,art-drop-07,
 fx_beacon,fx,fx,256,256,0.5,0.5,,glow:8:10,AuroraBeaconNode glow shapes,P1,final,art-drop-06,Eight aurora glow frames.
 fx_shadow_blob,fx,fx,64,32,0.5,0.5,,,"CharacterGroundShadow shapes, building_shadow.png",P0,final,art-drop-02,
 fx_smoke_puff,fx,fx,64,64,0.5,0.5,,,smoke_puff.png,P0,final,art-drop-02,
+gnd_aurora,ground,,1024,1024,0.5,0.5,,,snow_ground_v2.png in buildExpedition (aurora),P1,final,art-drop-07,
 gnd_camp,ground,,1024,1024,0.5,0.5,,,"snow_ground_v2.png, snow_ground.png, snow_tile.png",P0,final,art-drop-02,"Periodic tile, 1024×1024 pixels at single scale."
+gnd_crown,ground,,1024,1024,0.5,0.5,,,snow_ground_v2.png in buildExpedition (crown),P1,final,art-drop-07,
+gnd_frostwood,ground,,1024,1024,0.5,0.5,,,snow_ground_v2.png in buildExpedition (frostwood),P1,final,art-drop-07,
+gnd_icefall,ground,,1024,1024,0.5,0.5,,,snow_ground_v2.png in buildExpedition (icefall),P1,final,art-drop-07,
+gnd_polarnight,ground,,1024,1024,0.5,0.5,,,snow_ground_v2.png in buildExpedition (polarnight),P1,final,art-drop-07,
+gnd_ridge,ground,,1024,1024,0.5,0.5,,,snow_ground_v2.png in buildExpedition (ridge),P1,final,art-drop-07,
 ico_ad,ui,ui,64,64,0.5,0.5,,,rewarded ad play glyph,P0,final,art-drop-03,Blender icon with an 88% safe area.
 ico_cash,ui,ui,64,64,0.5,0.5,,,CashHUD cash mark,P0,final,art-drop-03,Blender icon with an 88% safe area.
 ico_gear,ui,ui,64,64,0.5,0.5,,,settings gear glyph,P0,final,art-drop-03,Blender icon with an 88% safe area.

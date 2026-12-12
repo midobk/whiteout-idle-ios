@@ -79,3 +79,10 @@ Use Python 3.12 with Pillow ≥ 13 for the art pipeline. The validator uses
 - The beacon aura has eight distinct RGBA frames at 10 fps. Its manifest action is glow.
 - All 23 rows are final and add 30 imagesets. Validator self-test and catalog validation passed for 824 PNGs. Shipped art totals 47,993,693 bytes. New PNG pairs use the export size target to limit color and low-opacity shadow noise.
 - Next is B10 expedition scenery and caches.
+
+## art-drop-07 · 2026-12-11
+
+- Added both expedition gates, locked and secured cache sprites, and six one-shot cache opening frames at 12 fps. All six frames are distinct, from lid closed through coins revealed.
+- Added seamless 1024 px ground tiles and three obstacles each for Frostwood, Icefall, Aurora, Ridge, Crown and Polar Night. Verified both wrap edges on every tile. Inspected each obstacle against its terrain and reviewed the gates and all cache poses.
+- All 29 manifest rows are final and add 34 imagesets. Validator self-test and full catalog and audio validation passed for 886 PNGs. Total shipped art is 53,038,403 bytes.
+- Next is B11 interface, effects, portraits, shop-card art and font.
