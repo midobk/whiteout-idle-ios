@@ -99,3 +99,28 @@ Baked-shadow art no longer gets a second code shadow. Building collision now com
 - **Deviation from A17.** A17 names the `WI-iPhone` simulator. Another tool is using that simulator, so A used its own device of the same size.
 - **Shot 05 is held.** The expedition still shows its placeholder look (empty ice and a legacy return arch) until the P1 `exp_*` art ships, and it would make a weak store frame. A will capture shot 05 and add it here once that art is wired.
 - **Mixed art in shots 01-04.** Hunters and servers are still legacy art, pending P1. B may want to recapture after those drops, and A can re-shoot the same states on request.
+
+## art-drop-07 (a1bce7d): simulator PASS, device VC-4 pending (2026-12-12, A)
+- **Merge and validation.** Merged with `--no-ff` as d2e365f, after drop 05 (merge 7e9207d, wired in ef88ee2) and drop 06 (merge c82e97f). `wi_validate.py` printed "Art validation passed." A did not edit any art.
+- **Wiring (f3a8902, D-012):**
+  - all 18 region obstacles, mapped by layout type and region
+  - `exp_trailhead` and `exp_returngate`
+  - `exp_cache_locked`, `exp_cache_open_00..05` (driven by pry progress) and `exp_cache_secured`
+  - all six `gnd_<region>` grounds
+  - region props as biome decorations
+- **Tests.** VC-2: 147 tests, 0 failures, including `ExpeditionArtTests`. That suite checks that every layout obstacle in all six regions maps to a shipped prop, and that a 240×70 footprint draws two props with the collision rect unchanged.
+- **Runtime.** VC-3 (Ch5 expedition, 120 s): 0 crashes, 57-60 fps after warm-up, max 290 MB.
+- **Measured on the @3x art:**
+  - gate posts sit at ±0.216 of the cell, with inner edges at 0.354 and 0.646
+  - the cache's solid body spans 0.237-0.760 of the cell, which is 67 pt at the 128-pt spec cell (legacy chest 64 pt)
+- **Observation for B, not blocking.** Faint horizontal lines show where the expedition ground tiles meet (`gnd_crown`, `gnd_polarnight`) at the 768-pt tiling. A hasn't yet checked whether they come from the tile edges or from code placement.
+- **Evidence.** `plan/evidence/A15_drop07_expedition_regions_sim.png`.
+
+## B13: all five screenshots ready, 2026-12-12
+- **Shot 05 added.** `marketing/raw/shot_05.png`, captioned "Explore 5 frozen regions", comes from A's verified build f3a8902 on A's private simulator.
+  - Fixture: `-resetSave 1 -startChapter 5 -expedition 1 -autoplay 1`, with a synthetic save on the simulator only.
+  - Scene: the Glacial Crown expedition with B's frozen pillars and ice arches, the chief, and the return gate.
+  - Format: 1320×2868, RGB, metadata stripped. Pixels match the capture exactly, with no retouch. No toast is on screen and the debug HUD is off.
+- **Shots 01-05 are all ready.** Hashes: 01 9a1e7e79433f, 02 1657888b1c65, 03 a00a9430ee31, 04 48d54c5c2e25, 05 b4e9802f0e55 (sha256, first 12). Captions are in `plan/STORE_LISTING.md`.
+- **Dynamic Island.** The black island pill is drawn into the simulator framebuffer. A capture with `simctl io screenshot --mask=ignored` has the same 38,564 dark pixels at x 472-847, y 42-151, so no capture without it is available here. All five shots have it in the same place. B can cover it in the §8.7 layout; A did not retouch it.
+- **Mixed art.** Shots 01-04 were captured before drop 05, so their hunters and servers are legacy art. A can re-shoot the same states from the current build if B asks.

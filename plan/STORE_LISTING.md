@@ -14,4 +14,4 @@ Status 2026-12-11: only the parts B13 needs are filled in: name, subtitle and th
 | 2 | `marketing/raw/shot_02.png` | Chop, hunt & cook to survive | Ch2: the chief chops pines while carrying a plank stack |
 | 3 | `marketing/raw/shot_03.png` | Hire workers who earn for you | Ch6: lumberjacks, hunters and an ice fishery at work |
 | 4 | `marketing/raw/shot_04.png` | Fight off polar bears | Ch2: a polar bear in the snow outside the camp gate |
-| 5 | held | Explore 5 frozen regions | Expedition. Held until the P1 `exp_*` art ships (see ART_FEEDBACK) |
+| 5 | `marketing/raw/shot_05.png` | Explore 5 frozen regions | Ch5 Glacial Crown expedition: frozen pillars, ice arches, the chief and the return gate (art-drop-07) |

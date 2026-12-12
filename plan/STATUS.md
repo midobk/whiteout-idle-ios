@@ -5,6 +5,12 @@
 - Current task (2026-12-11 ~11:30): A15 drops 01-04 are all merged and wired, and pass on the simulator (ART_FEEDBACK). The A7 core (AudioDirector) shipped with drop 04. A5 code is done; its device step is still owed.
 - A5: SaveVault, restore on launch, and the clock-rollback guard are in (0d97c80). The simulator `-corruptSave` fixture restores correctly (`save_restored sequence=5 keys=14`). **Device step pending**: on the iPhone, background, terminate and relaunch must keep the money exactly.
 - A15: drop 01 wired in a0a7812; drop 02 in b045f91 and 2fc61f1; drop 03 in cd92157; drop 04 in 52a7d62. The latest VC-2 is **137 tests, 0 failures**. The latest VC-3 is 0 crashes, 60 fps, 171 MB, 0 missing-audio lines. **Device VC-4 is pending for all four drops.**
+- 2026-12-12 checkpoint:
+  - Drop 05 is wired (merge 7e9207d, wiring ef88ee2).
+  - Drop 06 is merged (c82e97f). Tier art resolves automatically; the beacon, the ice fishery and the new footprints are still to wire.
+  - Drop 07 is wired (merge d2e365f, wiring f3a8902). VC-2: 147 tests, 0 failures. VC-3 Ch5 expedition: 0 crashes, 290 MB.
+  - B13 shot 05 is committed, so all five raw shots are ready.
+  - Device VC-4 is still pending; no phone installs are allowed.
 - A17 (part): B13 raw shots 01-04 are committed (bb0177c), and ART_FEEDBACK says "screenshots ready". Shot 05 (expedition) is held until the P1 `exp_*` art ships. Free disk was 7.7 GiB at ~11:50, down from 9.4 GiB; A stops heavy work if it gets tight.
 - A3: device force-quit check **PASS**. A4 **done**. `art-drop-00b` **PASS**.
 - **How A tests now.** A uses a private simulator (`WI-A-iPhone`, iPhone 17 Pro Max, iOS 26.3) in a separate device set under the job tmp folder, which `booted` lookups never see.
