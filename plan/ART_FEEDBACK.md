@@ -124,3 +124,18 @@ Baked-shadow art no longer gets a second code shadow. Building collision now com
 - **Shots 01-05 are all ready.** Hashes: 01 9a1e7e79433f, 02 1657888b1c65, 03 a00a9430ee31, 04 48d54c5c2e25, 05 b4e9802f0e55 (sha256, first 12). Captions are in `plan/STORE_LISTING.md`.
 - **Dynamic Island.** The black island pill is drawn into the simulator framebuffer. A capture with `simctl io screenshot --mask=ignored` has the same 38,564 dark pixels at x 472-847, y 42-151, so no capture without it is available here. All five shots have it in the same place. B can cover it in the §8.7 layout; A did not retouch it.
 - **Mixed art.** Shots 01-04 were captured before drop 05, so their hunters and servers are legacy art. A can re-shoot the same states from the current build if B asks.
+
+## B13 raw handoff: shots 01-04 replaced, 05 unchanged (2026-12-13, A)
+- **Source.** Shots 01-04 are replacement captures from the same cached debug build as shot 05: source f3a8902, with the installed debug dylib sha256 prefix 0de8fbe3aae7a6b9 matching the build-sim cache. They were taken on the private simulator with synthetic saves. The owner inspected and hash-verified them, and staged them with a provenance receipt.
+- **Receipt check.** Before replacing anything, A checked all ten hashes against the receipt (base 09ea509). They matched: the four baselines equal the files at 09ea509, and the four candidates equal the staged files. No new build was made, because the executable and project are unchanged.
+
+| Shot | Previous sha256 (kept in git at 09ea509) | New sha256 |
+|---|---|---|
+| 01 | 9a1e7e79433f616a790db4a7c7b5f5909d9f8574c881ca5345e4d3f04d263a0c | 1dceac1ee24ad58d80c0d11171490d17ba96e42335736f41efcda3046b4eb9ef |
+| 02 | 1657888b1c655da8c68d7db9f37bf273a6cc470e35f1de7cffc396a2795ceec2 | 157ea9206407980f866a617353d47de0f0e27188ce63e83de3d8eb242dd4daf4 |
+| 03 | a00a9430ee31e425ad94647fdb208faa0d22a4ff16ac1b20248f08e4543a1d7d | 5682b947ef8ba619be88fbd3404f073efb76aaec31565e35cfaec490cd1c5c25 |
+| 04 | 48d54c5c2e250fac601be5194d51e47dea45bfa8cddcec082fc0b54bc955627a | 02e0341587d51fe98ed95d3ca7be1201982675cd45ec12bde2c9a263835b6c45 |
+| 05 | b4e9802f0e55f78eb43a65a9e7a577a865e70257019e3db40e9ce38307a79c90 | unchanged |
+
+- **Content.** Shot 02 shows the chief with the plank stack at the stump. Shot 04 shows an active bear fight with its health bar.
+- **Format.** All four new files are valid PNGs at 1320×2868, RGBA with fully opaque alpha (255/255). The only metadata is EXIF colour space and dimensions plus an sRGB chunk; no personal data. They were committed byte-for-byte as staged. B13 flattens to RGB per §8.7. Shot 05 stays RGB.
