@@ -1,0 +1,53 @@
+{
+ "id": "exp_returngate",
+ "rigged": false,
+ "bounds": {
+  "min": [
+   -1.371183,
+   -0.014009,
+   -0.729636
+  ],
+  "max": [
+   1.459392,
+   2.439,
+   0.092
+  ]
+ },
+ "triangles": 1096,
+ "materials": [
+  {
+   "name": "Palette #1E2A3A",
+   "hex": "1E2A3A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #3E7CB1",
+   "hex": "3E7CB1",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #5CF2C8",
+   "hex": "5CF2C8",
+   "emission": 2.0
+  },
+  {
+   "name": "Palette #8EC5E8",
+   "hex": "8EC5E8",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #C9D9EA",
+   "hex": "C9D9EA",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #F4F8FC",
+   "hex": "F4F8FC",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "exp_returngate"
+ ]
+}

@@ -1,0 +1,53 @@
+{
+ "id": "exp_trailhead",
+ "rigged": false,
+ "bounds": {
+  "min": [
+   -1.289009,
+   -0.014009,
+   -0.679009
+  ],
+  "max": [
+   1.289009,
+   2.4855,
+   0.092
+  ]
+ },
+ "triangles": 1104,
+ "materials": [
+  {
+   "name": "Palette #1E2A3A",
+   "hex": "1E2A3A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #7A4A2A",
+   "hex": "7A4A2A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #C9D9EA",
+   "hex": "C9D9EA",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #F4F8FC",
+   "hex": "F4F8FC",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #FFC24A",
+   "hex": "FFC24A",
+   "emission": 2.0
+  },
+  {
+   "name": "Palette #FFC94A",
+   "hex": "FFC94A",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "exp_trailhead"
+ ]
+}

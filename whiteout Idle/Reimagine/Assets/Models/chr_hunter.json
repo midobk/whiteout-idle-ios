@@ -1,0 +1,97 @@
+{
+ "id": "chr_hunter",
+ "rigged": true,
+ "bounds": {
+  "min": [
+   -0.485194,
+   0.001895,
+   -0.350526
+  ],
+  "max": [
+   0.485194,
+   1.812316,
+   0.665023
+  ]
+ },
+ "triangles": 1900,
+ "materials": [
+  {
+   "name": "Palette #1E2A3A",
+   "hex": "1E2A3A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #3E6FA8",
+   "hex": "3E6FA8",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #5A3B2A",
+   "hex": "5A3B2A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #6B7F3A",
+   "hex": "6B7F3A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #7A4A2A",
+   "hex": "7A4A2A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #8A96A3",
+   "hex": "8A96A3",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #8EC5E8",
+   "hex": "8EC5E8",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #C68A4E",
+   "hex": "C68A4E",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #E9D8B5",
+   "hex": "E9D8B5",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #FFC94A",
+   "hex": "FFC94A",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "body",
+  "head",
+  "hip.L",
+  "shin.L",
+  "arm.L",
+  "hand.L",
+  "hip.R",
+  "shin.R",
+  "arm.R",
+  "hand.R",
+  "tool_axe",
+  "tool_hunter",
+  "tool_ice-blue"
+ ],
+ "tools": {
+  "tool_axe": "hand.R",
+  "tool_hunter": "hand.R",
+  "tool_ice-blue": "hand.R"
+ },
+ "actions": [
+  "attack",
+  "chop",
+  "idle",
+  "idle.draft.001",
+  "walk"
+ ]
+}

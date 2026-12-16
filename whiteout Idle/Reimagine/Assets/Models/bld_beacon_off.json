@@ -1,0 +1,53 @@
+{
+ "id": "bld_beacon_off",
+ "rigged": false,
+ "bounds": {
+  "min": [
+   -0.760433,
+   0.0,
+   -1.460433
+  ],
+  "max": [
+   0.760433,
+   2.349941,
+   0.060433
+  ]
+ },
+ "triangles": 448,
+ "materials": [
+  {
+   "name": "Palette #1E2A3A",
+   "hex": "1E2A3A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #3E7CB1",
+   "hex": "3E7CB1",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #8A96A3",
+   "hex": "8A96A3",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #8EC5E8",
+   "hex": "8EC5E8",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #9A7CFF",
+   "hex": "9A7CFF",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #F4F8FC",
+   "hex": "F4F8FC",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "bld_beacon_off"
+ ]
+}

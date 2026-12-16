@@ -1,0 +1,38 @@
+{
+ "id": "res_fish_raw",
+ "rigged": false,
+ "bounds": {
+  "min": [
+   -0.15,
+   -0.11,
+   -0.286
+  ],
+  "max": [
+   0.15,
+   0.156,
+   0.254
+  ]
+ },
+ "triangles": 102,
+ "materials": [
+  {
+   "name": "Palette #1E2A3A",
+   "hex": "1E2A3A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #3E7CB1",
+   "hex": "3E7CB1",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #8EC5E8",
+   "hex": "8EC5E8",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "res_fish_raw"
+ ]
+}

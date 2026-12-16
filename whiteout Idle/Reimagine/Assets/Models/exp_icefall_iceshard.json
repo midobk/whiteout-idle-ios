@@ -1,0 +1,38 @@
+{
+ "id": "exp_icefall_iceshard",
+ "rigged": false,
+ "bounds": {
+  "min": [
+   -0.500021,
+   -0.007814,
+   -1.041947
+  ],
+  "max": [
+   0.659178,
+   1.941882,
+   -0.191783
+  ]
+ },
+ "triangles": 72,
+ "materials": [
+  {
+   "name": "Palette #3E7CB1",
+   "hex": "3E7CB1",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #8EC5E8",
+   "hex": "8EC5E8",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #C9D9EA",
+   "hex": "C9D9EA",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "exp_icefall_iceshard"
+ ]
+}

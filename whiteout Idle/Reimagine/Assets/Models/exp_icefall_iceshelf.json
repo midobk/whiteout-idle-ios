@@ -1,0 +1,33 @@
+{
+ "id": "exp_icefall_iceshelf",
+ "rigged": false,
+ "bounds": {
+  "min": [
+   -0.817516,
+   -0.185,
+   -1.232725
+  ],
+  "max": [
+   0.840528,
+   0.851,
+   -0.031319
+  ]
+ },
+ "triangles": 60,
+ "materials": [
+  {
+   "name": "Palette #3E7CB1",
+   "hex": "3E7CB1",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #8EC5E8",
+   "hex": "8EC5E8",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "exp_icefall_iceshelf"
+ ]
+}

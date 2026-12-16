@@ -1,0 +1,33 @@
+{
+ "id": "exp_polarnight_darkrock",
+ "rigged": false,
+ "bounds": {
+  "min": [
+   -0.817516,
+   -0.185,
+   -1.232725
+  ],
+  "max": [
+   0.840528,
+   0.851,
+   -0.031319
+  ]
+ },
+ "triangles": 60,
+ "materials": [
+  {
+   "name": "Palette #1E2A3A",
+   "hex": "1E2A3A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #405777",
+   "hex": "405777",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "exp_polarnight_darkrock"
+ ]
+}

@@ -1,0 +1,33 @@
+{
+ "id": "exp_crown_palerock",
+ "rigged": false,
+ "bounds": {
+  "min": [
+   -0.817516,
+   -0.185,
+   -1.232725
+  ],
+  "max": [
+   0.840528,
+   0.851,
+   -0.031319
+  ]
+ },
+ "triangles": 60,
+ "materials": [
+  {
+   "name": "Palette #C9D9EA",
+   "hex": "C9D9EA",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #FFFFFF",
+   "hex": "FFFFFF",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "exp_crown_palerock"
+ ]
+}

@@ -1,0 +1,34 @@
+{
+  "identifier" : "Frostwood",
+  "nonRenewingSubscriptions" : [
+  ],
+  "products" : [
+    {
+      "displayPrice" : "4.99",
+      "familyShareable" : false,
+      "internalID" : "brass-horn-test-product",
+      "localizations" : [
+        {
+          "description" : "Permanently skip ads for the two additional daily Hunting Horn calls. The daily limit and cooldown still apply.",
+          "displayName" : "Brass Horn",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "camera.whiteout-Idle.brasshorn",
+      "referenceName" : "Brass Horn",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_timeRate" : "monthly"
+  },
+  "subscriptionGroups" : [
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

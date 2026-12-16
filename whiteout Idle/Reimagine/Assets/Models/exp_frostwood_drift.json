@@ -1,0 +1,33 @@
+{
+ "id": "exp_frostwood_drift",
+ "rigged": false,
+ "bounds": {
+  "min": [
+   -0.817468,
+   -0.0976,
+   -1.23262
+  ],
+  "max": [
+   0.840503,
+   0.4232,
+   -0.031403
+  ]
+ },
+ "triangles": 60,
+ "materials": [
+  {
+   "name": "Palette #C9D9EA",
+   "hex": "C9D9EA",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #F4F8FC",
+   "hex": "F4F8FC",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "exp_frostwood_drift"
+ ]
+}

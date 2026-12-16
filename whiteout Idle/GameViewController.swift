@@ -2,8 +2,8 @@
 //  GameViewController.swift
 //  whiteout Idle
 //
-//  Hosts the SpriteKit view. Builds the GameScene programmatically (we
-//  don't use GameScene.sks / Actions.sks from the template).
+//  Hosts the RealityKit camp. The development build also supports the
+//  original SpriteKit scene and the art preview.
 //
 
 import UIKit
@@ -13,6 +13,30 @@ class GameViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+
+        // 3D reimagining: the game now runs on RealityKit. `-storyboard 1` opens the
+        // SceneKit storyboard viewer (tap to flip frames) and `-classic 1` shows the
+        // original 2D game.
+        #if DEBUG
+        // StoreKit unit tests run inside the test app. Keep that process
+        // separate from the playable camp, its save and its transaction listener.
+        if Bundle.allBundles.contains(where: { $0.bundleIdentifier == "camera.whiteout3dtest.storetests" }) {
+            return
+        }
+        let args = ProcessInfo.processInfo.arguments
+        #else
+        let args: [String] = []
+        #endif
+        if !args.contains("-classic") {
+            let vc: UIViewController = args.contains("-storyboard")
+                ? ReimagineViewController() : RKGameViewController()
+            addChild(vc)
+            vc.view.frame = view.bounds
+            vc.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            view.addSubview(vc.view)
+            vc.didMove(toParent: self)
+            return
+        }
 
         guard let view = self.view as? SKView else { return }
         view.ignoresSiblingOrder = true
@@ -27,7 +51,7 @@ class GameViewController: UIViewController {
     }
 
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
-        return .portrait
+        return traitCollection.userInterfaceIdiom == .pad ? .all : .portrait
     }
 
     override var prefersStatusBarHidden: Bool {

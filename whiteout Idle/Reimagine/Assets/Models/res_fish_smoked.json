@@ -1,0 +1,38 @@
+{
+ "id": "res_fish_smoked",
+ "rigged": false,
+ "bounds": {
+  "min": [
+   -0.15,
+   -0.11,
+   -0.286
+  ],
+  "max": [
+   0.15,
+   0.156,
+   0.254
+  ]
+ },
+ "triangles": 102,
+ "materials": [
+  {
+   "name": "Palette #1E2A3A",
+   "hex": "1E2A3A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #7A4A2A",
+   "hex": "7A4A2A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #C68A4E",
+   "hex": "C68A4E",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "res_fish_smoked"
+ ]
+}

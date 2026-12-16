@@ -1,0 +1,54 @@
+{
+ "id": "enm_bear",
+ "rigged": true,
+ "bounds": {
+  "min": [
+   -0.500749,
+   -0.012009,
+   -1.206
+  ],
+  "max": [
+   0.500749,
+   1.368,
+   1.444
+  ]
+ },
+ "triangles": 2016,
+ "materials": [
+  {
+   "name": "Palette #1E2A3A",
+   "hex": "1E2A3A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #B9B2A6",
+   "hex": "B9B2A6",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #EDE6D6",
+   "hex": "EDE6D6",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "trunk",
+  "head",
+  "front.L",
+  "front.L.paw",
+  "rear.L",
+  "rear.L.paw",
+  "front.R",
+  "front.R.paw",
+  "rear.R",
+  "rear.R.paw"
+ ],
+ "tools": {},
+ "actions": [
+  "attack",
+  "die",
+  "idle",
+  "walk"
+ ]
+}

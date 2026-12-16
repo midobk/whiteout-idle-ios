@@ -1,0 +1,38 @@
+{
+ "id": "exp_aurora_crescentwall",
+ "rigged": false,
+ "bounds": {
+  "min": [
+   -0.817719,
+   -0.2344,
+   -1.232936
+  ],
+  "max": [
+   0.840719,
+   1.0928,
+   -0.031118
+  ]
+ },
+ "triangles": 60,
+ "materials": [
+  {
+   "name": "Palette #5CF2C8",
+   "hex": "5CF2C8",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #8EC5E8",
+   "hex": "8EC5E8",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #9A7CFF",
+   "hex": "9A7CFF",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "exp_aurora_crescentwall"
+ ]
+}

@@ -1,0 +1,43 @@
+{
+ "id": "prp_sellpad",
+ "rigged": false,
+ "bounds": {
+  "min": [
+   -0.744009,
+   0.0,
+   -0.869009
+  ],
+  "max": [
+   0.744009,
+   1.864009,
+   0.005
+  ]
+ },
+ "triangles": 760,
+ "materials": [
+  {
+   "name": "Palette #2F5D50",
+   "hex": "2F5D50",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #4DBA5C",
+   "hex": "4DBA5C",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #7A4A2A",
+   "hex": "7A4A2A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #C68A4E",
+   "hex": "C68A4E",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "prp_sellpad"
+ ]
+}

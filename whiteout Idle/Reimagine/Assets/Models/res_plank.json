@@ -1,0 +1,33 @@
+{
+ "id": "res_plank",
+ "rigged": false,
+ "bounds": {
+  "min": [
+   -0.175507,
+   -0.063507,
+   -0.255507
+  ],
+  "max": [
+   0.175507,
+   0.148507,
+   0.265507
+  ]
+ },
+ "triangles": 396,
+ "materials": [
+  {
+   "name": "Palette #7A4A2A",
+   "hex": "7A4A2A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #C68A4E",
+   "hex": "C68A4E",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "res_plank"
+ ]
+}

@@ -1,0 +1,38 @@
+{
+ "id": "res_cash_bill",
+ "rigged": false,
+ "bounds": {
+  "min": [
+   -0.263756,
+   -0.049256,
+   -0.151256
+  ],
+  "max": [
+   0.263756,
+   0.0685,
+   0.151256
+  ]
+ },
+ "triangles": 292,
+ "materials": [
+  {
+   "name": "Palette #2F5D50",
+   "hex": "2F5D50",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #4DBA5C",
+   "hex": "4DBA5C",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #E9D8B5",
+   "hex": "E9D8B5",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "res_cash_bill"
+ ]
+}

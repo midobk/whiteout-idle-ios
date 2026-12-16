@@ -568,9 +568,167 @@ enum Tuning {
     }
 }
 
-/// Persistent state. Core camp progress is kept compatible with the existing
-/// save keys; `frontierStep` begins at zero for players who already built the
-/// Grand Cabin, immediately giving them a meaningful next project.
+struct OfflineLumberReceipt: Codable, Equatable {
+    let id: String
+    let cash: Int
+}
+
+struct HuntingHornStatus: Equatable {
+    let isUnlocked: Bool
+    let isAttracting: Bool
+    let brassMarksRemaining: Int
+    let marksRemaining: Int
+    let lockedBounty: Int
+    let currentBounty: Int
+    let activationID: String?
+}
+
+struct CampRewardsStatus: Equatable {
+    let sledReadyAt: Date?
+    let sledIsReady: Bool
+    let sledClaimed: Bool
+    let orenHuntCompleted: Bool
+    let orenMealsServed: Int
+    let orenSignEarned: Bool
+    let orenHired: Bool
+    let offlineReceipt: OfflineLumberReceipt?
+    let offlineRatePerMinute: Double
+    let offlineCapHours: Int
+    let horn: HuntingHornStatus
+}
+
+struct ChiefHuntReward: Equatable {
+    let totalCash: Int
+    let bonusCash: Int
+    let bonusMeat: Int
+    let inventory: CampInventory
+    let marksRemaining: Int
+}
+
+private struct MarkedHunts: Codable {
+    let activationID: String
+    let bounty: Int
+    var marksRemaining: Int
+    // Absent on v1 saves. Their existing marks still pay without drawing bears.
+    let attractsBears: Bool?
+}
+
+private struct CampRewards: Codable {
+    static let sledTripDuration: TimeInterval = 20 * 60
+    static let sledCash = 12
+    static let orenMealTarget = 3
+    static let brassMarks = 3
+    static let dailyBrassBonuses = 2
+    static let offlineCapHours = 8
+
+    var sledReadyAt: Date?
+    var sledClaimed = false
+    var chiefHuntRecorded = false
+    var orenMealsServed = 0
+    var offlineReceipt: OfflineLumberReceipt?
+    var takings: [String: Int]?
+    var markedHunts: MarkedHunts?
+    var hornDay = 0
+    // Older saves only have the active batch. Preserve its locked payout
+    // and whether it attracts bears when an ad adds a new hunt.
+    var bankedHunts: [MarkedHunts]?
+    var totalMarks: Int {
+        (markedHunts?.marksRemaining ?? 0) + (bankedHunts?.reduce(0) { $0 + $1.marksRemaining } ?? 0)
+    }
+    var brassBonusesUsed: Int?
+    var appliedHornTokens: Set<String> = []
+
+    mutating func advanceHornDay(to day: Int) {
+        guard day > hornDay else { return }
+        hornDay = day
+        brassBonusesUsed = 0
+    }
+}
+
+/// Each group holds three decimal digits, least significant first. Payouts
+/// and prices are still Int-sized, but their running total has no such limit.
+struct CampBalance: Equatable {
+    private(set) var groups: [Int] = []
+
+    init(_ amount: Int = 0, savedGroups: [Int]? = nil) {
+        if amount == Int.max, let savedGroups, savedGroups.last ?? 0 > 0,
+           savedGroups.allSatisfy({ (0..<1000).contains($0) }) {
+            groups = savedGroups
+        } else {
+            add(amount)
+        }
+    }
+
+    /// Existing price checks and the original save field only need to know
+    /// how much of a single Int-sized price the player can afford.
+    var spendable: Int {
+        var total = 0
+        for group in groups.reversed() {
+            if total > (Int.max - group) / 1000 { return Int.max }
+            total = total * 1000 + group
+        }
+        return total
+    }
+
+    func digits(separator: String = "") -> String {
+        guard let first = groups.last else { return "0" }
+        return groups.dropLast().reversed().reduce(into: String(first)) { result, group in
+            result += separator + String(String(group + 1000).dropFirst())
+        }
+    }
+
+    mutating func add(_ amount: Int) {
+        var carry = amount
+        var i = 0
+        while carry > 0 {
+            if i == groups.count { groups.append(0) }
+            let sum = groups[i] + carry % 1000
+            groups[i] = sum % 1000
+            carry = carry / 1000 + sum / 1000
+            i += 1
+        }
+    }
+
+    /// A negative difference is a payment, never an income animation.
+    func subtracting(_ other: Self) -> Self? {
+        guard groups.count >= other.groups.count else { return nil }
+        var result = self
+        var borrow = 0
+        for i in groups.indices {
+            let sub = i < other.groups.count ? other.groups[i] : 0
+            let remaining = groups[i] - sub - borrow
+            borrow = remaining < 0 ? 1 : 0
+            result.groups[i] = remaining + 1000 * borrow
+        }
+        guard borrow == 0 else { return nil }
+        while result.groups.last == 0 { result.groups.removeLast() }
+        return result
+    }
+}
+
+/// Cash, stock, trial objectives and camp rewards are recovered from the
+/// same versioned snapshot. Earlier save keys are read during migration.
+private struct CampSave: Codable {
+    let money: Int
+    var extendedMoney: [Int]? = nil
+    let step: Int
+    let frontierStep: Int
+    let paidIntoCurrentPad: Int
+    let regionalScheduleStartIndex: Int
+    let serviceScheduleStartIndex: Int
+    let lastActiveAt: Date
+    let trialBearHunts: Int
+    let trialMealsServed: Int
+    let trialLumberShipments: Int
+    let expedition: ExpeditionPersistentState
+    let inventory: CampInventory?
+    let rewards: CampRewards
+    // Optional so existing snapshots decode without falling back to stale migration keys.
+    let retirements: Int?
+    let trailblazer: Bool?
+    let bonusQuarters: Int?
+}
+
 final class Economy {
     static let shared = Economy()
 
@@ -588,13 +746,14 @@ final class Economy {
     private let trialBearsKey = "arcade.frontierTrial.bears"
     private let trialMealsKey = "arcade.frontierTrial.meals"
     private let trialLumberKey = "arcade.frontierTrial.lumber"
-    /// One versioned JSON blob for the live expedition state.  Section 5.3
-    /// of the implementation plan: this is the only UserDefaults key used
-    /// for expedition persistence; everything else rides the existing
-    /// frontier / schedule keys.
     private let expeditionStateKey = "arcade.expedition.state.v1"
+    private let campSaveKey = "arcade.camp.v1"
 
-    private(set) var money: Int
+    private(set) var retirements: Int
+    private(set) var trailblazer: Bool
+    private var bonusQuarters: Int
+    private(set) var wallet: CampBalance
+    var money: Int { wallet.spendable }
     private(set) var step: Int
     private(set) var frontierStep: Int
     private(set) var paidIntoCurrentPad: Int
@@ -610,51 +769,63 @@ final class Economy {
     private(set) var trialMealsServed: Int
     private(set) var trialLumberShipments: Int
 
-    /// The live expedition blob.  All five new mutation APIs (record /
-    /// enter / return / claim) write this synchronously and call `save()`.
     private var expeditionState: ExpeditionPersistentState
+    private var campRewards: CampRewards
+    private var inventory: CampInventory?
+    // An in-flight offer can be retried after relaunch. The earned callback
+    // writes the durable activation and its deduplication token together.
+    private var hornRewardReservation: String?
 
-    private init() {
-        let defaults = UserDefaults.standard
-        money = defaults.integer(forKey: moneyKey)
-        let storedStep = min(max(0, defaults.integer(forKey: stepKey)), Tuning.steps.count)
-        let storedPaid = max(0, defaults.integer(forKey: paidKey))
-        frontierStep = max(0, defaults.integer(forKey: frontierStepKey))
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard, now: Date = Date()) {
+        self.defaults = defaults
+        let savedCamp = defaults.data(forKey: campSaveKey)
+            .flatMap { try? JSONDecoder().decode(CampSave.self, from: $0) }
+        retirements = min(Int.max / 25, max(0, savedCamp?.retirements ?? 0))
+        trailblazer = retirements > 0 && savedCamp?.trailblazer == true
+        bonusQuarters = min(3, max(0, savedCamp?.bonusQuarters ?? 0))
+        wallet = CampBalance(savedCamp?.money ?? defaults.integer(forKey: moneyKey),
+                             savedGroups: savedCamp?.extendedMoney)
+        let storedStep = min(max(0, savedCamp?.step ?? defaults.integer(forKey: stepKey)), Tuning.steps.count)
+        let storedPaid = max(0, savedCamp?.paidIntoCurrentPad ?? defaults.integer(forKey: paidKey))
+        frontierStep = max(0, savedCamp?.frontierStep ?? defaults.integer(forKey: frontierStepKey))
         // Server and runner were appended after the original eight-step camp.
         // A player already inside the Frontier at step 8 has paid-pad money
         // belonging to that Frontier offer, not to the newly inserted server.
         // Grandfather the two helpers and preserve the payment on its true pad.
-        let hasCoreScheduleMarker = defaults.object(forKey: coreScheduleVersionKey) != nil
+        let hasCoreScheduleMarker = savedCamp != nil || defaults.object(forKey: coreScheduleVersionKey) != nil
         if !hasCoreScheduleMarker, storedStep == 8,
            frontierStep > 0 || storedPaid > 0 {
             step = Tuning.steps.count
-            defaults.set(step, forKey: stepKey)
         } else {
             step = storedStep
         }
-        defaults.set(1, forKey: coreScheduleVersionKey)
         paidIntoCurrentPad = storedPaid
-        lastActiveAt = defaults.object(forKey: lastActiveKey) as? Date ?? Date()
-        trialBearHunts = max(0, defaults.integer(forKey: trialBearsKey))
-        trialMealsServed = max(0, defaults.integer(forKey: trialMealsKey))
-        trialLumberShipments = max(0, defaults.integer(forKey: trialLumberKey))
+        lastActiveAt = savedCamp?.lastActiveAt ?? (defaults.object(forKey: lastActiveKey) as? Date ?? now)
+        trialBearHunts = max(0, savedCamp?.trialBearHunts ?? defaults.integer(forKey: trialBearsKey))
+        trialMealsServed = max(0, savedCamp?.trialMealsServed ?? defaults.integer(forKey: trialMealsKey))
+        trialLumberShipments = max(0, savedCamp?.trialLumberShipments ?? defaults.integer(forKey: trialLumberKey))
 
         let storedScheduleVersion = defaults.object(forKey: frontierScheduleVersionKey) == nil
             ? 0
             : defaults.integer(forKey: frontierScheduleVersionKey)
 
-        if storedScheduleVersion >= 2 {
+        if let savedCamp {
+            regionalScheduleStartIndex = max(0, savedCamp.regionalScheduleStartIndex)
+        } else if storedScheduleVersion >= 2 {
             regionalScheduleStartIndex = max(0, defaults.integer(forKey: regionalScheduleStartKey))
         } else {
             // Protect old saves through the end of their active six-project
             // chapter, including a pad that already has money paid into it.
             regionalScheduleStartIndex = Self.legacyScheduleBoundary(step: step,
                                                                       frontierStep: frontierStep)
-            defaults.set(regionalScheduleStartIndex, forKey: regionalScheduleStartKey)
         }
 
-        if storedScheduleVersion >= Self.regionalScheduleVersion,
-           defaults.object(forKey: serviceScheduleStartKey) != nil {
+        if let savedCamp {
+            serviceScheduleStartIndex = max(0, savedCamp.serviceScheduleStartIndex)
+        } else if storedScheduleVersion >= Self.regionalScheduleVersion,
+                  defaults.object(forKey: serviceScheduleStartKey) != nil {
             serviceScheduleStartIndex = max(0, defaults.integer(forKey: serviceScheduleStartKey))
         } else {
             // Keep the active v2 offer and the remainder of its chapter
@@ -663,39 +834,38 @@ final class Economy {
                 frontierStep: frontierStep,
                 regionalScheduleStartIndex: regionalScheduleStartIndex
             )
-            defaults.set(serviceScheduleStartIndex, forKey: serviceScheduleStartKey)
         }
-        defaults.set(Self.regionalScheduleVersion, forKey: frontierScheduleVersionKey)
 
         completedFrontierLevels = [:]
-        // Initialize the persistent state with a safe default before any
-        // helper method runs.  Swift requires every stored property to be
-        // set before `self` can be used in another method call.
         expeditionState = .campOnly
+        campRewards = savedCamp?.rewards ?? CampRewards()
+        if let savedCamp {
+            inventory = savedCamp.inventory
+        } else {
+            inventory = defaults.data(forKey: "arcade.inventory.v1")
+                .flatMap { try? JSONDecoder().decode(CampInventory.self, from: $0) }
+        }
         rebuildCompletedFrontierLevels()
-
-        // Expedition blob: load or migrate.  Section 5.6 — a missing key on
-        // an Aurora-Beacon save must seed a real run, and a corrupt blob
-        // must reset safely without touching money, paid pads, frontier
-        // step, schedule boundaries, or the trial counters.
-        expeditionState = loadOrMigrateExpeditionState(defaults: defaults)
+        expeditionState = loadOrMigrateExpeditionState(savedCamp: savedCamp)
+        if savedCamp == nil {
+            if isBuilt("fire") {
+                campRewards.sledReadyAt = min(lastActiveAt, now).addingTimeInterval(CampRewards.sledTripDuration)
+                campRewards.chiefHuntRecorded = trialBearHunts > 0
+                campRewards.orenMealsServed = min(CampRewards.orenMealTarget, trialMealsServed)
+            }
+            persistCamp()
+        }
     }
 
     /// Decode the expedition blob, run the migration rule, or reset to a
     /// safe camp-only state on any decode failure.  Never throws — every
     /// corrupt-data path lands the player at camp with a sensible fresh
     /// run seeded so advanced saves still get a real region.
-    private func loadOrMigrateExpeditionState(defaults: UserDefaults) -> ExpeditionPersistentState {
-        let data = defaults.data(forKey: expeditionStateKey)
-        if let data, let decoded = try? JSONDecoder().decode(ExpeditionPersistentState.self, from: data) {
-            if let sanitized = sanitizeExpeditionState(decoded) {
-                return sanitized
-            }
-            // Sanitization rejected the loaded blob — drop it and start fresh.
-            defaults.removeObject(forKey: expeditionStateKey)
-        } else if data != nil {
-            // Decode failed entirely — drop the bad blob and start fresh.
-            defaults.removeObject(forKey: expeditionStateKey)
+    private func loadOrMigrateExpeditionState(savedCamp: CampSave?) -> ExpeditionPersistentState {
+        let storedExpedition = savedCamp?.expedition ?? defaults.data(forKey: expeditionStateKey)
+            .flatMap { try? JSONDecoder().decode(ExpeditionPersistentState.self, from: $0) }
+        if let storedExpedition, let sanitized = sanitizeExpeditionState(storedExpedition) {
+            return sanitized
         }
 
         // Migration rule (section 5.6):
@@ -712,17 +882,12 @@ final class Economy {
         }
         let region = Tuning.regionalChapter(number: chosenChapter).region
         let run = makeExpeditionRun(chapter: chosenChapter, region: region, price: 0)
-        // If we just created a run during migration, persist it once.
-        let state = ExpeditionPersistentState(
+        return ExpeditionPersistentState(
             version: ExpeditionPersistentState.currentVersion,
             location: .camp,
             unlockedChapter: chosenChapter,
             run: run
         )
-        if let encoded = try? JSONEncoder().encode(state) {
-            defaults.set(encoded, forKey: expeditionStateKey)
-        }
-        return state
     }
 
     /// Validate a loaded expedition blob.  Returns nil when the blob has a
@@ -831,8 +996,108 @@ final class Economy {
         Tuning.steps.prefix(step).contains { $0.key == key }
     }
 
-    func earn(_ amount: Int) {
-        money += amount
+    var canRetire: Bool {
+        step == Tuning.steps.count && frontierLevel(for: .openFrontier) > 0
+    }
+    var incomeBonusPercent: Int { retirements * 25 }
+
+    /// Commit the fresh camp and its bonus in one snapshot before replacing live state.
+    @discardableResult
+    func retireCamp(trailblazer: Bool = false) -> Bool {
+        guard canRetire, retirements < Int.max / 25 else { return false }
+        var rewards = campRewards
+        rewards.offlineReceipt = nil
+        rewards.takings = nil
+        let fresh = CampSave(
+            money: 0, step: 0, frontierStep: 0, paidIntoCurrentPad: 0,
+            regionalScheduleStartIndex: 0,
+            serviceScheduleStartIndex: Self.serviceScheduleBoundary(frontierStep: 0, regionalScheduleStartIndex: 0),
+            lastActiveAt: Date(), trialBearHunts: 0, trialMealsServed: 0, trialLumberShipments: 0,
+            expedition: .campOnly, inventory: nil, rewards: rewards,
+            retirements: retirements + 1, trailblazer: trailblazer, bonusQuarters: 0
+        )
+        guard writeCamp(fresh, flush: true) else { return false }
+        retirements += 1
+        self.trailblazer = trailblazer
+        bonusQuarters = 0
+        wallet = CampBalance(fresh.money)
+        step = fresh.step
+        frontierStep = fresh.frontierStep
+        paidIntoCurrentPad = fresh.paidIntoCurrentPad
+        regionalScheduleStartIndex = fresh.regionalScheduleStartIndex
+        serviceScheduleStartIndex = fresh.serviceScheduleStartIndex
+        lastActiveAt = fresh.lastActiveAt
+        completedFrontierLevels.removeAll()
+        trialBearHunts = fresh.trialBearHunts
+        trialMealsServed = fresh.trialMealsServed
+        trialLumberShipments = fresh.trialLumberShipments
+        expeditionState = fresh.expedition
+        inventory = fresh.inventory
+        campRewards = fresh.rewards
+        hornRewardReservation = nil
+        return true
+    }
+
+    /// Calculate in quarter-coins to keep single-plank sales as profitable
+    /// as bulk sales. Quoting a sale never consumes the saved remainder.
+    func incomeQuote(_ amount: Int) -> Int {
+        guard amount > 0 else { return 0 }
+        let room = Int.max
+        let (whole, overflow) = (amount / 4).multipliedReportingOverflow(by: retirements)
+        let fractional = ((amount % 4) * retirements + bonusQuarters) / 4
+        guard !overflow, amount < room, whole < room - amount,
+              fractional < room - amount - whole else { return room }
+        return amount + whole + fractional
+    }
+
+    enum Till: String, CaseIterable { case lumber, meals }
+
+    func waiting(_ till: Till) -> Int { campRewards.takings?[till.rawValue] ?? 0 }
+
+    @discardableResult
+    func collect(_ till: Till) -> Int {
+        let paid = waiting(till)
+        guard paid > 0 else { return 0 }
+        campRewards.takings?[till.rawValue] = 0
+        wallet.add(paid)
+        save()
+        return paid
+    }
+
+    @discardableResult
+    func depositLumber(_ amount: Int) -> Int {
+        let paid = creditIncome(amount, at: .lumber)
+        save()
+        return paid
+    }
+
+    private func creditIncome(_ amount: Int, at till: Till? = nil) -> Int {
+        let credited = incomeQuote(amount)
+        if amount > 0 {
+            bonusQuarters = (bonusQuarters + (amount % 4) * retirements) % 4
+        }
+        if let till {
+            let prior = waiting(till)
+            if campRewards.takings == nil { campRewards.takings = [:] }
+            let added = min(credited, Int.max - prior)
+            campRewards.takings?[till.rawValue] = prior + added
+            return added
+        }
+        wallet.add(credited)
+        return credited
+    }
+
+    @discardableResult
+    func earn(_ amount: Int) -> Int {
+        let credited = creditIncome(amount)
+        save()
+        return credited
+    }
+
+    /// Fixed gifts and one-time grants bypass the retirement multiplier.
+    func grantCash(_ amount: Int) {
+        guard amount > 0 else { return }
+        wallet.add(amount)
         save()
     }
 
@@ -841,8 +1106,8 @@ final class Economy {
         guard !frontierTrialActive || frontierTrialProgress.isReady else { return 0 }
         let remaining = offer.price - paidIntoCurrentPad
         let take = min(chunk, remaining, money)
-        guard take > 0 else { return 0 }
-        money -= take
+        guard take > 0, let balance = wallet.subtracting(CampBalance(take)) else { return 0 }
+        wallet = balance
         paidIntoCurrentPad += take
         save()
         return take
@@ -872,7 +1137,7 @@ final class Economy {
         return false
     }
 
-    func completeCurrentPad() {
+    func completeCurrentPad(now: Date = Date()) {
         guard let completedStep = currentStep, currentPadHasAllRequirements else { return }
         // Capture whether this completion is the OPEN FRONTIER finale that
         // creates a new expedition run.  Only the first such completion
@@ -898,7 +1163,10 @@ final class Economy {
         if openingExpedition {
             createNewExpeditionRunFromCurrentChapter(price: completedStep.price)
         }
-        save()
+        if completedStep.key == "fire", campRewards.sledReadyAt == nil {
+            campRewards.sledReadyAt = now.addingTimeInterval(CampRewards.sledTripDuration)
+        }
+        save(now: now, flush: completedStep.key == "fire")
     }
 
     /// Build and store a brand-new expedition run for the chapter the
@@ -944,20 +1212,175 @@ final class Economy {
         return "\(chapterTitle) • \(frontierProjectNumber)/\(frontierProjectCount)"
     }
 
-    /// Only lumber automation earns while away. Hunting, cooking, serving,
-    /// and project spending remain active-play decisions. The small capped
-    /// rate makes a next-day return helpful without skipping a Frontier tier.
-    func claimOfflineLumberCash() -> Int {
-        let now = Date()
+    /// Credit lumber once and leave a receipt until the player opens it.
+    @discardableResult
+    func claimOfflineLumberCash(now: Date = Date()) -> Int {
         let secondsAway = now.timeIntervalSince(lastActiveAt)
-        defer { save() }
-        guard secondsAway >= 90, lumberjackCount > 0 else { return 0 }
-        let cappedMinutes = min(secondsAway, 8 * 60 * 60) / 60
-        let ratePerMinute = Double(lumberjackCount * workerPlankValue) * 0.35
-        let reward = Int(cappedMinutes * ratePerMinute)
-        guard reward > 0 else { return 0 }
-        money += reward
+        let cappedMinutes = min(secondsAway, Double(CampRewards.offlineCapHours * 3_600)) / 60
+        let base = secondsAway >= 90 ? Int(cappedMinutes * offlineLumberRatePerMinute) : 0
+        let reward = creditIncome(base)
+        if reward > 0 {
+            let unreadCash = (campRewards.offlineReceipt?.cash ?? 0) + reward
+            campRewards.offlineReceipt = OfflineLumberReceipt(id: UUID().uuidString, cash: unreadCash)
+        }
+        save(now: now, flush: reward > 0)
         return reward
+    }
+
+    func acknowledgeOfflineReceipt(id: String) {
+        guard campRewards.offlineReceipt?.id == id else { return }
+        campRewards.offlineReceipt = nil
+        persistCamp(flush: true)
+    }
+
+    private var offlineLumberRatePerMinute: Double {
+        Double(lumberjackCount * workerPlankValue) * 0.35
+    }
+
+    func campRewardsStatus(now: Date = Date()) -> CampRewardsStatus {
+        let hornDay = Self.hornDay(at: now)
+        let todayUsesStoredAllowance = hornDay <= campRewards.hornDay
+        let brassUsed = todayUsesStoredAllowance ? (campRewards.brassBonusesUsed ?? 0) : 0
+        let markedHunts = campRewards.markedHunts
+        let horn = HuntingHornStatus(
+            isUnlocked: hornUnlocked,
+            isAttracting: hornUnlocked && markedHunts?.attractsBears == true,
+            brassMarksRemaining: max(0, CampRewards.dailyBrassBonuses - brassUsed),
+            marksRemaining: campRewards.totalMarks,
+            lockedBounty: markedHunts?.bounty ?? 0,
+            currentBounty: bearBounty,
+            activationID: markedHunts?.activationID
+        )
+        let sledIsReady = campRewards.sledReadyAt.map { now >= $0 } ?? false
+        let routeCompleted = campRewards.sledClaimed && campRewards.chiefHuntRecorded &&
+            campRewards.orenMealsServed >= CampRewards.orenMealTarget
+        return CampRewardsStatus(
+            sledReadyAt: campRewards.sledReadyAt,
+            sledIsReady: sledIsReady && !campRewards.sledClaimed,
+            sledClaimed: campRewards.sledClaimed,
+            orenHuntCompleted: campRewards.chiefHuntRecorded,
+            orenMealsServed: campRewards.orenMealsServed,
+            orenSignEarned: routeCompleted,
+            orenHired: isBuilt("helper1"),
+            offlineReceipt: campRewards.offlineReceipt,
+            offlineRatePerMinute: offlineLumberRatePerMinute * (1 + Double(retirements) / 4),
+            offlineCapHours: CampRewards.offlineCapHours,
+            horn: horn
+        )
+    }
+
+    @discardableResult
+    func claimSled(now: Date = Date()) -> Int {
+        guard let readyAt = campRewards.sledReadyAt, now >= readyAt, !campRewards.sledClaimed else { return 0 }
+        campRewards.sledClaimed = true
+        wallet.add(CampRewards.sledCash)
+        save(now: now, flush: true)
+        return CampRewards.sledCash
+    }
+
+    private var hornUnlocked: Bool {
+        isBuilt("hunt")
+    }
+
+    private static func hornDay(at date: Date) -> Int {
+        let day = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: date)
+        return (day.year ?? 0) * 10_000 + (day.month ?? 0) * 100 + (day.day ?? 0)
+    }
+
+    @discardableResult
+    func reserveHornReward(token: String, now: Date = Date()) -> Bool {
+        guard !token.isEmpty, hornRewardReservation == nil, hornUnlocked,
+              expeditionLocation == .camp, !campRewards.appliedHornTokens.contains(token) else { return false }
+        hornRewardReservation = token
+        return true
+    }
+
+    func cancelHornReward(token: String) {
+        guard hornRewardReservation == token else { return }
+        hornRewardReservation = nil
+    }
+
+    @discardableResult
+    func earnHornReward(token: String, now: Date = Date()) -> Bool {
+        guard hornRewardReservation == token else { return false }
+        hornRewardReservation = nil
+        if let existing = campRewards.markedHunts {
+            if campRewards.bankedHunts == nil { campRewards.bankedHunts = [] }
+            campRewards.bankedHunts?.append(existing)
+        }
+        campRewards.appliedHornTokens.insert(token)
+        grantHuntMarks(token: token, attractsBears: true, now: now)
+        return true
+    }
+
+    /// Existing Brass owners retain their marked-hunt bonuses without calling bears.
+    func claimBrassMarks(now: Date = Date()) -> Bool {
+        guard hornRewardReservation == nil, hornUnlocked, expeditionLocation == .camp, campRewards.markedHunts == nil else { return false }
+        campRewards.advanceHornDay(to: Self.hornDay(at: now))
+        let used = campRewards.brassBonusesUsed ?? 0
+        guard used < CampRewards.dailyBrassBonuses else { return false }
+        campRewards.brassBonusesUsed = used + 1
+        grantHuntMarks(token: UUID().uuidString, attractsBears: false, now: now)
+        return true
+    }
+
+    private func grantHuntMarks(token: String, attractsBears: Bool, now: Date) {
+        campRewards.markedHunts = MarkedHunts(
+            activationID: token,
+            bounty: bearBounty,
+            marksRemaining: attractsBears ? 1 : CampRewards.brassMarks,
+            attractsBears: attractsBears
+        )
+        save(now: now, flush: true)
+    }
+
+    /// The caller includes the ordinary kill's loot in `inventory`.
+    /// Marked meat goes directly into the larder even when the pack is full.
+    @discardableResult
+    func recordChiefHuntWin(cash: Int, inventory: CampInventory, now: Date = Date()) -> ChiefHuntReward {
+        guard expeditionLocation == .camp else {
+            return ChiefHuntReward(totalCash: 0, bonusCash: 0, bonusMeat: 0, inventory: inventory,
+                                   marksRemaining: campRewards.totalMarks)
+        }
+        if isBuilt("fire") { campRewards.chiefHuntRecorded = true }
+        if frontierTrialActive { trialBearHunts += 1 }
+        var bonusCash = 0
+        var bonusMeat = 0
+        if var markedHunts = campRewards.markedHunts {
+            bonusCash = markedHunts.bounty
+            bonusMeat = 1
+            markedHunts.marksRemaining -= 1
+            if markedHunts.marksRemaining == 0 {
+                campRewards.markedHunts = campRewards.bankedHunts?.popLast()
+            } else {
+                campRewards.markedHunts = markedHunts
+            }
+        }
+        let creditedInventory = CampInventory(
+            planks: inventory.planks, meat: inventory.meat, larder: inventory.larder + bonusMeat,
+            oven: inventory.oven, counter: inventory.counter, fish: inventory.fish, health: inventory.health
+        )
+        let ordinaryCash = creditIncome(cash)
+        bonusCash = creditIncome(bonusCash)
+        self.inventory = creditedInventory
+        save(now: now, flush: true)
+        return ChiefHuntReward(totalCash: ordinaryCash + bonusCash, bonusCash: bonusCash,
+                               bonusMeat: bonusMeat, inventory: creditedInventory,
+                               marksRemaining: campRewards.totalMarks)
+    }
+
+    @discardableResult
+    func recordCampMealServed(cash: Int, inventory: CampInventory, leaveAtCounter: Bool = false, now: Date = Date()) -> Int {
+        var completedRouteMeals = false
+        if campRewards.sledReadyAt != nil && campRewards.orenMealsServed < CampRewards.orenMealTarget {
+            campRewards.orenMealsServed += 1
+            completedRouteMeals = campRewards.orenMealsServed == CampRewards.orenMealTarget
+        }
+        if frontierTrialActive { trialMealsServed += 1 }
+        let credited = creditIncome(cash, at: leaveAtCounter ? .meals : nil)
+        self.inventory = inventory
+        save(now: now, flush: completedRouteMeals)
+        return credited
     }
 
     var plankValue: Int { Tuning.plankValue + frontierLevel(for: .lumberDepot) }
@@ -1324,9 +1747,9 @@ final class Economy {
     func claimExpeditionRewardIfEligible() -> Int {
         guard var run = expeditionState.run else { return 0 }
         guard run.phase == .readyToClaim else { return 0 }
-        let reward = max(0, run.reward)
-        money += reward
+        let reward = creditIncome(run.reward)
         run.phase = .rewarded
+        expeditionState.location = .camp
         expeditionState.run = run
         save()
         return reward
@@ -1431,26 +1854,32 @@ final class Economy {
         return cursor
     }
 
-    private func save() {
-        let defaults = UserDefaults.standard
-        lastActiveAt = Date()
-        defaults.set(money, forKey: moneyKey)
-        defaults.set(step, forKey: stepKey)
-        defaults.set(frontierStep, forKey: frontierStepKey)
-        defaults.set(paidIntoCurrentPad, forKey: paidKey)
-        defaults.set(lastActiveAt, forKey: lastActiveKey)
-        defaults.set(Self.regionalScheduleVersion, forKey: frontierScheduleVersionKey)
-        defaults.set(regionalScheduleStartIndex, forKey: regionalScheduleStartKey)
-        defaults.set(serviceScheduleStartIndex, forKey: serviceScheduleStartKey)
-        defaults.set(trialBearHunts, forKey: trialBearsKey)
-        defaults.set(trialMealsServed, forKey: trialMealsKey)
-        defaults.set(trialLumberShipments, forKey: trialLumberKey)
-        // One synchronous write for the expedition blob.  Section 5.3: this
-        // is the only key allowed for expedition state, and every mutation
-        // must be durable on return.
-        if let encoded = try? JSONEncoder().encode(expeditionState) {
-            defaults.set(encoded, forKey: expeditionStateKey)
+    private func save(now: Date = Date(), flush: Bool = false) {
+        lastActiveAt = max(lastActiveAt, now)
+        persistCamp(flush: flush)
+    }
+
+    private func persistCamp(flush: Bool = false) {
+        let snapshot = CampSave(
+            money: money, extendedMoney: money == Int.max ? wallet.groups : nil,
+            step: step, frontierStep: frontierStep, paidIntoCurrentPad: paidIntoCurrentPad,
+            regionalScheduleStartIndex: regionalScheduleStartIndex,
+            serviceScheduleStartIndex: serviceScheduleStartIndex, lastActiveAt: lastActiveAt,
+            trialBearHunts: trialBearHunts, trialMealsServed: trialMealsServed,
+            trialLumberShipments: trialLumberShipments, expedition: expeditionState,
+            inventory: inventory, rewards: campRewards, retirements: retirements, trailblazer: trailblazer, bonusQuarters: bonusQuarters
+        )
+        _ = writeCamp(snapshot, flush: flush)
+    }
+
+    private func writeCamp(_ snapshot: CampSave, flush: Bool) -> Bool {
+        guard let encoded = try? JSONEncoder().encode(snapshot) else {
+            assertionFailure("Could not encode the camp snapshot")
+            return false
         }
+        defaults.set(encoded, forKey: campSaveKey)
+        if flush { defaults.synchronize() }
+        return true
     }
 }
 
@@ -1462,4 +1891,23 @@ extension CGPoint {
     func lerped(toward target: CGPoint, factor: CGFloat) -> CGPoint {
         CGPoint(x: x + (target.x - x) * factor, y: y + (target.y - y) * factor)
     }
+}
+
+
+/// Local stock is kept in the same defaults suite as the associated economy.
+/// Old camps have no snapshot, so the original empty inventory still works.
+struct CampInventory: Codable, Equatable {
+    let planks, meat, larder, oven, counter, fish, health: Int
+}
+
+extension Economy {
+    var campInventory: CampInventory? {
+        get { inventory }
+        set {
+            inventory = newValue
+            persistCamp()
+        }
+    }
+
+    func markCampInactive() { save(flush: true) }
 }

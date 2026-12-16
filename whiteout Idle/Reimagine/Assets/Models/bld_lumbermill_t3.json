@@ -1,0 +1,63 @@
+{
+ "id": "bld_lumbermill_t3",
+ "rigged": false,
+ "bounds": {
+  "min": [
+   -2.16259,
+   -0.014009,
+   -2.715
+  ],
+  "max": [
+   2.16259,
+   3.599745,
+   0.065
+  ]
+ },
+ "triangles": 4314,
+ "materials": [
+  {
+   "name": "Palette #1E2A3A",
+   "hex": "1E2A3A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #2F5D50",
+   "hex": "2F5D50",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #7A4A2A",
+   "hex": "7A4A2A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #8A96A3",
+   "hex": "8A96A3",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #C68A4E",
+   "hex": "C68A4E",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #F4F8FC",
+   "hex": "F4F8FC",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #FFC24A",
+   "hex": "FFC24A",
+   "emission": 2.0
+  },
+  {
+   "name": "Palette #FFC94A",
+   "hex": "FFC94A",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "bld_lumbermill_t3"
+ ]
+}

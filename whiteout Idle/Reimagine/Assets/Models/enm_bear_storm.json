@@ -1,0 +1,59 @@
+{
+ "id": "enm_bear_storm",
+ "rigged": true,
+ "bounds": {
+  "min": [
+   -0.500749,
+   -0.012009,
+   -1.206
+  ],
+  "max": [
+   0.500749,
+   1.485739,
+   1.444
+  ]
+ },
+ "triangles": 2052,
+ "materials": [
+  {
+   "name": "Palette #1E2A3A",
+   "hex": "1E2A3A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #5CF2C8",
+   "hex": "5CF2C8",
+   "emission": 2.0
+  },
+  {
+   "name": "Palette #8EC5E8",
+   "hex": "8EC5E8",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #B8C7D6",
+   "hex": "B8C7D6",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "trunk",
+  "head",
+  "front.L",
+  "front.L.paw",
+  "rear.L",
+  "rear.L.paw",
+  "front.R",
+  "front.R.paw",
+  "rear.R",
+  "rear.R.paw"
+ ],
+ "tools": {},
+ "actions": [
+  "attack",
+  "die",
+  "idle",
+  "walk"
+ ]
+}

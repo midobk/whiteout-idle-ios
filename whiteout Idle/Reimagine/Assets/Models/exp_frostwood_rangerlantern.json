@@ -1,0 +1,48 @@
+{
+ "id": "exp_frostwood_rangerlantern",
+ "rigged": false,
+ "bounds": {
+  "min": [
+   -0.658007,
+   -0.104,
+   -0.888827
+  ],
+  "max": [
+   0.540181,
+   1.596,
+   -0.066291
+  ]
+ },
+ "triangles": 392,
+ "materials": [
+  {
+   "name": "Palette #1E2A3A",
+   "hex": "1E2A3A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #7A4A2A",
+   "hex": "7A4A2A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #C9D9EA",
+   "hex": "C9D9EA",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #F4F8FC",
+   "hex": "F4F8FC",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #FFC24A",
+   "hex": "FFC24A",
+   "emission": 2.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "exp_frostwood_rangerlantern"
+ ]
+}

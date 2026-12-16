@@ -1,0 +1,43 @@
+{
+ "id": "prp_pine_a",
+ "rigged": false,
+ "bounds": {
+  "min": [
+   -0.606391,
+   0.0,
+   -0.634637
+  ],
+  "max": [
+   0.644443,
+   2.616,
+   0.635465
+  ]
+ },
+ "triangles": 220,
+ "materials": [
+  {
+   "name": "Palette #1F3F38",
+   "hex": "1F3F38",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #2F5D50",
+   "hex": "2F5D50",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #7A4A2A",
+   "hex": "7A4A2A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #F4F8FC",
+   "hex": "F4F8FC",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "prp_pine_a"
+ ]
+}

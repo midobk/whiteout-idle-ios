@@ -1,0 +1,38 @@
+{
+ "id": "prp_buypad_active",
+ "rigged": false,
+ "bounds": {
+  "min": [
+   -0.809009,
+   -0.014009,
+   -0.619009
+  ],
+  "max": [
+   0.809009,
+   0.214,
+   0.619009
+  ]
+ },
+ "triangles": 544,
+ "materials": [
+  {
+   "name": "Palette #1E2A3A",
+   "hex": "1E2A3A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #2F5D50",
+   "hex": "2F5D50",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #FFC94A",
+   "hex": "FFC94A",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "prp_buypad_active"
+ ]
+}

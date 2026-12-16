@@ -1,0 +1,33 @@
+{
+ "id": "prp_rock_s_b",
+ "rigged": false,
+ "bounds": {
+  "min": [
+   -0.228702,
+   -0.0418,
+   -0.317057
+  ],
+  "max": [
+   0.228702,
+   0.36894,
+   0.110657
+  ]
+ },
+ "triangles": 40,
+ "materials": [
+  {
+   "name": "Palette #3E7CB1",
+   "hex": "3E7CB1",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #F4F8FC",
+   "hex": "F4F8FC",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "prp_rock_s_b"
+ ]
+}

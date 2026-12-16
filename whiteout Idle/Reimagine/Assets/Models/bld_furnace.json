@@ -1,0 +1,58 @@
+{
+ "id": "bld_furnace",
+ "rigged": false,
+ "bounds": {
+  "min": [
+   -0.737487,
+   -0.081,
+   -1.23265
+  ],
+  "max": [
+   0.758955,
+   1.02945,
+   0.05265
+  ]
+ },
+ "triangles": 584,
+ "materials": [
+  {
+   "name": "Palette #1E2A3A",
+   "hex": "1E2A3A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #7A4A2A",
+   "hex": "7A4A2A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #8A96A3",
+   "hex": "8A96A3",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #C9D9EA",
+   "hex": "C9D9EA",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #FF8A2B",
+   "hex": "FF8A2B",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #FFC24A",
+   "hex": "FFC24A",
+   "emission": 2.0
+  },
+  {
+   "name": "Palette #FFC94A",
+   "hex": "FFC94A",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "bld_furnace"
+ ]
+}

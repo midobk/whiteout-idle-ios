@@ -6,8 +6,8 @@
 //  This file is intentionally SpriteKit-free so the layout descriptors
 //  can be exercised by Economy and unit tests without any scene access.
 //
-//  One versioned `arcade.expedition.state.v1` blob holds the player's
-//  current zone, the unlocked chapter, and the live run.  All layout
+//  The camp snapshot holds the player's current zone, the unlocked
+//  chapter and the live run. All layout
 //  positions are deterministic from the run's `layoutSeed` so force-quit
 //  recovery is exact: a saved run rebuilds the same map.
 //
@@ -70,7 +70,7 @@ struct ExpeditionRun: Codable, Equatable {
     }
 }
 
-/// Top-level persistent blob, stored under `arcade.expedition.state.v1`.
+/// Part of the camp snapshot. Older saves used arcade.expedition.state.v1.
 struct ExpeditionPersistentState: Codable, Equatable {
     let version: Int
     var location: ExpeditionLocation

@@ -1,0 +1,38 @@
+{
+ "id": "res_meat_raw",
+ "rigged": false,
+ "bounds": {
+  "min": [
+   -0.217946,
+   -0.166,
+   -0.277
+  ],
+  "max": [
+   0.217946,
+   0.178,
+   0.288122
+  ]
+ },
+ "triangles": 232,
+ "materials": [
+  {
+   "name": "Palette #B5483B",
+   "hex": "B5483B",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #C8382F",
+   "hex": "C8382F",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #EDE6D6",
+   "hex": "EDE6D6",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "res_meat_raw"
+ ]
+}

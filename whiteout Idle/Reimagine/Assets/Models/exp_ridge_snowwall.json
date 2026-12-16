@@ -1,0 +1,38 @@
+{
+ "id": "exp_ridge_snowwall",
+ "rigged": false,
+ "bounds": {
+  "min": [
+   -0.817719,
+   -0.2344,
+   -1.232936
+  ],
+  "max": [
+   0.840719,
+   1.284,
+   -0.031118
+  ]
+ },
+ "triangles": 80,
+ "materials": [
+  {
+   "name": "Palette #C9D9EA",
+   "hex": "C9D9EA",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #F4F8FC",
+   "hex": "F4F8FC",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #FFFFFF",
+   "hex": "FFFFFF",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "exp_ridge_snowwall"
+ ]
+}

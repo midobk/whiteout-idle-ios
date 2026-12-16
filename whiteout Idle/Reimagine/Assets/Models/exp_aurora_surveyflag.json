@@ -1,0 +1,38 @@
+{
+ "id": "exp_aurora_surveyflag",
+ "rigged": false,
+ "bounds": {
+  "min": [
+   -0.522365,
+   -0.084,
+   -0.990744
+  ],
+  "max": [
+   0.65,
+   1.66,
+   -0.269256
+  ]
+ },
+ "triangles": 67,
+ "materials": [
+  {
+   "name": "Palette #1E2A3A",
+   "hex": "1E2A3A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #9A7CFF",
+   "hex": "9A7CFF",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #FFFFFF",
+   "hex": "FFFFFF",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "exp_aurora_surveyflag"
+ ]
+}

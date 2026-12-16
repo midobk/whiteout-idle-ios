@@ -1,0 +1,38 @@
+{
+ "id": "exp_polarnight_starcrystal",
+ "rigged": false,
+ "bounds": {
+  "min": [
+   -0.500021,
+   -0.007814,
+   -1.041947
+  ],
+  "max": [
+   0.659178,
+   1.941882,
+   -0.191783
+  ]
+ },
+ "triangles": 72,
+ "materials": [
+  {
+   "name": "Palette #1E2A3A",
+   "hex": "1E2A3A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #3E7CB1",
+   "hex": "3E7CB1",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #5CF2C8",
+   "hex": "5CF2C8",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "exp_polarnight_starcrystal"
+ ]
+}

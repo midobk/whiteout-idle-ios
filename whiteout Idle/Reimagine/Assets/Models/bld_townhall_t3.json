@@ -1,0 +1,83 @@
+{
+ "id": "bld_townhall_t3",
+ "rigged": false,
+ "bounds": {
+  "min": [
+   -2.013453,
+   -0.014009,
+   -2.790467
+  ],
+  "max": [
+   2.013453,
+   3.648101,
+   0.252009
+  ]
+ },
+ "triangles": 4302,
+ "materials": [
+  {
+   "name": "Palette #1E2A3A",
+   "hex": "1E2A3A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #1F3F38",
+   "hex": "1F3F38",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #2F5D50",
+   "hex": "2F5D50",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #3E7CB1",
+   "hex": "3E7CB1",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #7A4A2A",
+   "hex": "7A4A2A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #8A96A3",
+   "hex": "8A96A3",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #B5483B",
+   "hex": "B5483B",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #C68A4E",
+   "hex": "C68A4E",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #C9D9EA",
+   "hex": "C9D9EA",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #F4F8FC",
+   "hex": "F4F8FC",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #FFC24A",
+   "hex": "FFC24A",
+   "emission": 2.0
+  },
+  {
+   "name": "Palette #FFC94A",
+   "hex": "FFC94A",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "bld_townhall_t3"
+ ]
+}

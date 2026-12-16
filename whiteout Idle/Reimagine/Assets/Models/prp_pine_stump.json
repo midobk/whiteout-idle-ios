@@ -1,0 +1,38 @@
+{
+ "id": "prp_pine_stump",
+ "rigged": false,
+ "bounds": {
+  "min": [
+   -0.223498,
+   0.0,
+   -0.312275
+  ],
+  "max": [
+   0.223498,
+   0.332,
+   0.142275
+  ]
+ },
+ "triangles": 480,
+ "materials": [
+  {
+   "name": "Palette #7A4A2A",
+   "hex": "7A4A2A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #C68A4E",
+   "hex": "C68A4E",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #E9D8B5",
+   "hex": "E9D8B5",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "prp_pine_stump"
+ ]
+}

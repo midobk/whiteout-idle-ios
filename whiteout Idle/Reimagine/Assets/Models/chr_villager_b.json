@@ -1,0 +1,79 @@
+{
+ "id": "chr_villager_b",
+ "rigged": true,
+ "bounds": {
+  "min": [
+   -0.458238,
+   0.001789,
+   -0.331053
+  ],
+  "max": [
+   0.458238,
+   1.711631,
+   0.310474
+  ]
+ },
+ "triangles": 1772,
+ "materials": [
+  {
+   "name": "Palette #1E2A3A",
+   "hex": "1E2A3A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #5A3B2A",
+   "hex": "5A3B2A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #7A4A2A",
+   "hex": "7A4A2A",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #8A5A3B",
+   "hex": "8A5A3B",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #B9B2A6",
+   "hex": "B9B2A6",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #C68A4E",
+   "hex": "C68A4E",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #E9D8B5",
+   "hex": "E9D8B5",
+   "emission": 0.0
+  },
+  {
+   "name": "Palette #FFC94A",
+   "hex": "FFC94A",
+   "emission": 0.0
+  }
+ ],
+ "nodes": [
+  "ASSET_ROOT",
+  "body",
+  "head",
+  "hip.L",
+  "shin.L",
+  "arm.L",
+  "hand.L",
+  "hip.R",
+  "shin.R",
+  "arm.R",
+  "hand.R"
+ ],
+ "tools": {},
+ "actions": [
+  "cheer",
+  "idle",
+  "idle.draft.001",
+  "walk"
+ ]
+}
