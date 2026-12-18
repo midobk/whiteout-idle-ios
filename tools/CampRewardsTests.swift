@@ -12,6 +12,8 @@ struct CampRewardsTests {
         firstCamp()
         legacyAndAwayIncome()
         hornRewards()
+        freeHornCalls()
+        offlineCurves()
         legacyHornAndBrassMarks()
         trialAndExpedition()
         print("Camp rewards tests passed")
@@ -30,9 +32,10 @@ struct CampRewardsTests {
             buy(camp, now: start)
             let ordinary = camp.recordChiefHuntWin(cash: 6, inventory: fullPack, now: start)
             check(ordinary.bonusCash == 0 && ordinary.inventory == fullPack, "Ordinary hunt is unchanged")
-            check(camp.campRewardsStatus(now: start).horn.isUnlocked, "The hunt gate unlocks the horn")
+            check(!camp.campRewardsStatus(now: start).horn.isUnlocked, "The horn waits for a stove")
             buy(camp, now: start)
-            check(camp.campRewardsStatus(now: start).horn.isUnlocked, "The horn stays available after building the cookhouse")
+            check(camp.campRewardsStatus(now: start).horn.isUnlocked, "Cookhouse plus a won hunt unlocks the horn")
+            check(camp.campRewardsStatus(now: start).horn.freeCallAvailable, "The first call is free")
             buy(camp, now: start)
             check(camp.campRewardsStatus(now: start).orenHired, "Hire is available without rescue")
             for _ in 0..<4 { camp.recordCampMealServed(cash: 10, inventory: fullPack, now: start) }
@@ -52,8 +55,11 @@ struct CampRewardsTests {
         }
         withIsolatedSave { defaults in
             let camp = Economy(defaults: defaults, now: start)
-            for _ in 0..<2 { buy(camp, now: start) }
-            check(camp.reserveHornReward(token: "first", now: start), "No prior hunt or cookhouse required")
+            for _ in 0..<3 { buy(camp, now: start) }
+            check(!camp.campRewardsStatus(now: start).horn.isUnlocked &&
+                  !camp.reserveHornReward(token: "early", now: start), "A cookhouse alone does not unlock the horn")
+            camp.recordChiefHuntWin(cash: 6, inventory: fullPack, now: start)
+            check(camp.reserveHornReward(token: "first", now: start), "One hunt after the cookhouse unlocks it")
         }
     }
 
@@ -96,7 +102,7 @@ struct CampRewardsTests {
 
     static func hornRewards() {
         withIsolatedSave { defaults in
-            defaults.set(3, forKey: "arcade.step")
+            defaults.set(4, forKey: "arcade.step")
             var camp = Economy(defaults: defaults, now: start)
             check(!camp.earnHornReward(token: "first", now: start), "No grant without an ad reservation")
             check(camp.reserveHornReward(token: "skip", now: start), "First call requires an ad")
@@ -168,9 +174,64 @@ struct CampRewardsTests {
         }
     }
 
+    static func offlineCurves() {
+        let cap = 480.0
+        check(Economy.offlinePaidMinutes(120, frontLoaded: false) == 120 &&
+              Economy.offlinePaidMinutes(cap, frontLoaded: false) == cap, "The linear mill pays by the minute")
+        check(Economy.offlinePaidMinutes(120, frontLoaded: true) == 240, "The front-loaded mill pays double for two hours")
+        check(abs(Economy.offlinePaidMinutes(cap, frontLoaded: true) - cap) < 0.001, "Both curves pay the same full shift")
+        var last = -1.0
+        for m in stride(from: 0.0, through: cap, by: 15) {
+            let paid = Economy.offlinePaidMinutes(m, frontLoaded: true)
+            check(paid > last, "Front-loaded pay keeps rising")
+            last = paid
+            for front in [false, true] {
+                let p = Economy.offlinePaidMinutes(m, frontLoaded: front)
+                let back = Economy.offlineAwayMinutes(forPaidMinutes: p, frontLoaded: front) ?? -1
+                check(abs(back - m) < 0.001, "Away minutes invert the curve at \(m)")
+            }
+        }
+        check(Economy.offlineAwayMinutes(forPaidMinutes: cap + 1, frontLoaded: false) == nil, "Nothing past a full shift")
+        withIsolatedSave { defaults in
+            defaults.set(4, forKey: "arcade.step")
+            let camp = Economy(defaults: defaults, now: start)
+            let need = camp.nextBuildShortfall ?? -1
+            check(need >= 0 && need <= 220, "The camp expansion is the next build")
+            let minutes = camp.awayMinutes(toEarn: need) ?? -1
+            check(minutes > 0 && abs(Double(need) / minutes - Double(camp.fullShiftEarnings) / cap) < 0.01,
+                  "The forecast matches the mill's pay rate")
+        }
+    }
+
+    static func freeHornCalls() {
+        withIsolatedSave { defaults in
+            defaults.set(4, forKey: "arcade.step")
+            var camp = Economy(defaults: defaults, now: start)
+            check(camp.campRewardsStatus(now: start).horn.freeCallAvailable, "A camp past the hire gets a free call")
+            check(camp.reserveHornReward(token: "pending", now: start) && !camp.claimFreeHornCall(now: start),
+                  "No free call while an ad is pending")
+            check(camp.earnHornReward(token: "pending", now: start), "The pending ad still pays")
+            check(camp.claimFreeHornCall(now: start), "Claim the free call")
+            let horn = camp.campRewardsStatus(now: start).horn
+            check(horn.marksRemaining == 2 && horn.isAttracting && !horn.freeCallAvailable,
+                  "A free call adds one attracting hunt and banks the ad hunt")
+            camp = Economy(defaults: defaults, now: start)
+            check(!camp.claimFreeHornCall(now: start.addingTimeInterval(3_600)), "One free call per day across relaunch")
+            let tomorrow = start.addingTimeInterval(86_400)
+            check(camp.campRewardsStatus(now: tomorrow).horn.freeCallAvailable && camp.claimFreeHornCall(now: tomorrow),
+                  "A new day refreshes the free call")
+            check(camp.campRewardsStatus(now: tomorrow).horn.marksRemaining == 3, "Free marks stack and never expire")
+        }
+        withIsolatedSave { defaults in
+            let camp = Economy(defaults: defaults, now: start)
+            for _ in 0..<2 { buy(camp, now: start) }
+            check(!camp.claimFreeHornCall(now: start), "No free call before the horn unlocks")
+        }
+    }
+
     static func legacyHornAndBrassMarks() {
         withIsolatedSave { defaults in
-            defaults.set(3, forKey: "arcade.step")
+            defaults.set(4, forKey: "arcade.step")
             var camp = Economy(defaults: defaults, now: start)
             check(camp.reserveHornReward(token: "old", now: start) &&
                   camp.earnHornReward(token: "old", now: start), "Seed saved marks")

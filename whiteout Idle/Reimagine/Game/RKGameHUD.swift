@@ -18,6 +18,13 @@ final class GameHUDModel: ObservableObject {
         var available: Int
         var price: Int
         var ready: Bool
+        /// Set while a paid project is being raised over real time.
+        var building: Building?
+    }
+    struct Building: Equatable {
+        var ends: Date
+        var total: TimeInterval
+        var freeRush: Bool
     }
     struct Stock: Equatable {
         let title: String
@@ -35,6 +42,8 @@ final class GameHUDModel: ObservableObject {
         var point: CGPoint
         var health: Float
         var charge: Float?
+        /// A slow teaching charge: label the meter and pulse Dodge.
+        var teach = false
     }
     struct Popup: Identifiable, Equatable {
         let id = UUID()
@@ -74,6 +83,17 @@ final class GameHUDModel: ObservableObject {
     @Published var soundOn = true
     @Published var musicOn = true
     @Published var rewards = CampRewardsUI()
+    /// Menus and bars opened so far (see RKGame.campUnlocks).
+    @Published var unlocks: Set<String> = []
+    /// Draws attention to the main work button for a one-time tip.
+    @Published var pulseWork = false
+    /// Records a first-session event from a view (FirstSession).
+    var onLog: ((String) -> Void)?
+    /// Oren's away forecast toward the current build, once he's hired.
+    @Published var millForecast: String?
+    /// Shows the one-time offer of Oren's reminder.
+    @Published var askReminder = false
+    var onReminder: ((Bool) -> Void)?
 
     /// The floating joystick: the HUD draws it, the game reads its vector.
     @Published var valleyArea = "Pine Hollow"
@@ -186,13 +206,15 @@ struct GameHUD: View {
 
                 VStack(spacing: 8) {
                     topBar
-                    if m.inYard || m.yardTarget != nil || (m.rewards.inCamp && m.clash == nil) {
+                    if m.inYard || m.yardTarget != nil || (m.rewards.inCamp && m.clash == nil
+                        && (m.unlocks.contains("yard") || m.unlocks.contains("explore") || !m.bearDistance.isEmpty)) {
                         YardBar(m: m)
                     }
                     if !m.inYard && m.yardTarget == nil { campMail }
                     if let d = m.dialogue {
                         dialogue(d).onTapGesture { m.dialogue = nil }
                     }
+                    if m.askReminder && m.sheet == nil && m.clash == nil { reminderOffer }
                     Spacer(minLength: 0)
                     if let completed {
                         Label(completed, systemImage: "checkmark.seal.fill")
@@ -305,8 +327,12 @@ struct GameHUD: View {
             .padding(.vertical, 4)
             .frame(minHeight: 48)
             .background(Enamel())
-            .onTapGesture { m.openLegacy = true; m.sheet = .village }
-            .accessibilityHint("Show camp legacy")
+            .onTapGesture {
+                guard m.unlocks.contains("legacy") else { return }
+                m.openLegacy = true
+                m.sheet = .village
+            }
+            .accessibilityHint(m.unlocks.contains("legacy") ? "Show camp legacy" : "")
             .onChange(of: m.balance) { old, new in
                 gainEvent += 1
                 withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
@@ -318,8 +344,11 @@ struct GameHUD: View {
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
                 withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { gain = nil }
             }
-            circle("map.fill", id: "village", badge: m.villageBadge) { m.sheet = .village }
-                .accessibilityLabel("Village, dogs, workshop and exploration")
+            if m.unlocks.contains("village") {
+                circle("map.fill", id: "village", badge: m.villageBadge) { m.sheet = .village }
+                    .accessibilityLabel("Village")
+                    .transition(.scale.combined(with: .opacity))
+            }
             circle("backpack.fill", id: "bag", badge: m.badge) { m.sheet = .bag }
             circle("gearshape.fill", id: "gear") { m.sheet = .help }
         }
@@ -436,6 +465,34 @@ struct GameHUD: View {
         .accessibilityAction(named: "Dismiss") { m.dialogue = nil }
     }
 
+    /// Asked once, after the first sled: an in-game card before any system prompt.
+    private var reminderOffer: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                CampPortrait(name: "Oren")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("OREN").font(.system(size: 11, weight: .black, design: .rounded)).tracking(1.2)
+                        .foregroundStyle(honey)
+                    Text("Want word when the mill has paid for your next build? One notification per trip away, never more.")
+                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            HStack(spacing: 8) {
+                RewardButton(title: "Not now", icon: "xmark", id: "reminderNo", emphasis: false) {
+                    m.onReminder?(false)
+                }
+                RewardButton(title: "Remind me", icon: "bell.fill", id: "reminderYes", color: mint) {
+                    m.onReminder?(true)
+                }
+            }
+        }
+        .padding(12)
+        .background(Enamel(radius: 18))
+        .accessibilityElement(children: .contain)
+    }
+
     private var pineHint: some View {
         Button { m.onWork?(.chop) } label: {
             VStack(spacing: -4) {
@@ -468,7 +525,7 @@ struct GameHUD: View {
         case "BIGGER PACK": return "Pack upgraded"
         case "GRAND CABIN": return "Grand Cabin built"
         case "HIRE SERVER": return "Maren is serving meals"
-        case "HIRE RUNNER": return "Sela is delivering meals"
+        case "HIRE COOK", "HIRE RUNNER": return "Sela is cooking"
         default: return "\(title.capitalized) complete"
         }
     }
@@ -508,7 +565,15 @@ struct GameHUD: View {
                 }
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 3) {
-                    if let b {
+                    if let b, let building = b.building {
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            Label(Self.countdown(building.ends.timeIntervalSince(context.date)),
+                                  systemImage: "hammer.fill")
+                                .font(.system(size: 15, weight: .heavy, design: .rounded))
+                                .foregroundStyle(honey)
+                        }
+                        .accessibilityIdentifier("buildCountdown")
+                    } else if let b {
                         Text("$\(b.paid) / $\(b.price)")
                             .font(.system(size: 15, weight: .heavy, design: .rounded))
                             .accessibilityIdentifier("funding")
@@ -533,11 +598,62 @@ struct GameHUD: View {
             }
             .minimumScaleFactor(0.76)
             .padding(.horizontal, 2)
-            if let b { fundingBar(b) }
+            if let b, let building = b.building {
+                buildBar(building)
+                rushButton(building)
+            } else if let b { fundingBar(b) }
             actions()
         }
         .padding(12)
         .background(Enamel(radius: 24))
+    }
+
+    static func countdown(_ seconds: TimeInterval) -> String {
+        let s = max(0, Int(seconds.rounded(.up)))
+        return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+                         : String(format: "%d:%02d", s / 60, s % 60)
+    }
+
+    /// Fills as the crew works; mint like a paid bar, so it reads as progress.
+    private func buildBar(_ building: GameHUDModel.Building) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            GeometryReader { geo in
+                let left = max(0, building.ends.timeIntervalSince(context.date))
+                let done = building.total > 0 ? 1 - min(1, left / building.total) : 1
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.black.opacity(0.4))
+                    Capsule().fill(mint.gradient).frame(width: geo.size.width * done)
+                }
+                .overlay(Capsule().strokeBorder(.white.opacity(0.15), lineWidth: 0.7))
+            }
+        }
+        .frame(height: 7)
+        .accessibilityHidden(true)
+    }
+
+    /// Today's free rush first, then a rewarded video per 15 minutes. With
+    /// no video available the build simply finishes on its own.
+    @ViewBuilder
+    private func rushButton(_ building: GameHUDModel.Building) -> some View {
+        let minutes = Int(Economy.rushSeconds / 60)
+        if building.freeRush {
+            RewardButton(title: "Speed up · Free today · −\(minutes) min", icon: "bolt.fill",
+                         id: "rushBuild", color: mint) { m.onReward?(.rushBuild) }
+        } else {
+            switch m.rewards.ad {
+            case .ready:
+                RewardButton(title: "Watch ad · −\(minutes) min", icon: "play.rectangle.fill",
+                             id: "rushBuild", color: honey) { m.onReward?(.rushBuild) }
+            case .preparing, .showing:
+                RewardButton(title: "Loading video…", icon: "hourglass", id: "rushBuild",
+                             emphasis: false, enabled: false) {}
+            case .idle, .unavailable:
+                RewardButton(title: "Speed up with an ad · −\(minutes) min", icon: "play.rectangle",
+                             id: "rushBuild", emphasis: false) { m.onReward?(.rushBuild) }
+            case .disabled:
+                EmptyView()
+            }
+        }
     }
 
     private func fundingBar(_ b: GameHUDModel.Project) -> some View {
@@ -577,7 +693,8 @@ struct GameHUD: View {
                 .accessibilityIdentifier("orders")
             }
             CampButton(id: "work", title: m.work.title, icon: m.work.icon,
-                       color: m.work.active ? honey : sky, enabled: m.work.active) {
+                       color: m.work.active ? honey : sky, enabled: m.work.active,
+                       pulse: m.pulseWork && m.work.active) {
                 m.onWork?(m.work)
             }
             if let horn, horn.isUnlocked {
@@ -594,6 +711,9 @@ struct GameHUD: View {
                 if horn.marksRemaining > 0 {
                     Text("\(horn.marksRemaining) left")
                         .font(.system(size: 10, weight: .heavy, design: .rounded))
+                } else if horn.freeCallAvailable {
+                    Text("Free")
+                        .font(.system(size: 11, weight: .heavy, design: .rounded))
                 } else {
                     Text("Ad +1")
                         .font(.system(size: 11, weight: .heavy, design: .rounded))
@@ -606,7 +726,7 @@ struct GameHUD: View {
         .buttonStyle(CampKey(color: mint))
         .accessibilityLabel("Bear Horn")
         .accessibilityValue(horn.marksRemaining > 0 ? "\(horn.marksRemaining) marked hunts left" :
-            "Watch an ad for one marked hunt")
+            horn.freeCallAvailable ? "Free call available" : "Watch an ad for one marked hunt")
         .accessibilityIdentifier("huntingHorn")
     }
 
@@ -827,6 +947,7 @@ struct GameHUD: View {
             DisclosureGroup {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Frostwood stores progress and settings on this device. Your device’s backup settings may include game data. Deleting the app removes its local data.")
+                    Text("If you turn on Oren’s reminder, iOS schedules it on this device. Nothing about it leaves your phone, and you can turn notifications off in Settings.")
                     Text("If you choose to prepare a Bear Horn video, Google may receive device and ad request information to serve and measure the ad. Apple handles purchases and restores through the App Store.")
                     Link("How Google uses app information",
                          destination: URL(string: "https://policies.google.com/technologies/partner-sites")!)
@@ -1017,6 +1138,9 @@ private struct CampRewardsSheet: View {
                 heading("Away production", icon: "tree.fill", accent: honey)
                 let rate = (camp.offlineRatePerMinute * 60).formatted(.number.precision(.fractionLength(0...1)))
                 copy("Your mill earns $\(rate) per hour for up to \(camp.offlineCapHours) hours away.")
+                if let forecast = m.millForecast {
+                    copy(forecast).accessibilityIdentifier("millEstimate")
+                }
                 if camp.offlineReceipt == nil {
                     copy("New earnings are credited to your camp balance when you return.")
                 }
@@ -1061,6 +1185,12 @@ private struct CampRewardsSheet: View {
         if !rewards.hornAvailable {
             copy("The horn is available when the Chief is ready to hunt in camp.")
         } else {
+            if horn.freeCallAvailable {
+                copy("Your first call is free, then one free call every day. It calls a bear and adds 1 marked hunt.")
+                RewardButton(title: "Free call · +1 hunt", icon: "megaphone.fill", id: "freeHornCall", color: mint) {
+                    m.onReward?(.freeCall)
+                }
+            }
             adControls()
             if horn.marksRemaining == 0 && rewards.brassOwned && horn.brassMarksRemaining > 0 {
                 copy("Your Brass Horn grants 3 marked hunts without attracting bears.")
@@ -1284,10 +1414,27 @@ private struct CampButton: View {
     let icon: String
     let color: Color
     var enabled = true
+    var pulse = false
     let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var beat = false
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        face(shape)
+            .overlay {
+                if pulse {
+                    shape.strokeBorder(.white, lineWidth: 3)
+                        .opacity(beat ? 0.15 : 0.95)
+                        .allowsHitTesting(false)
+                }
+            }
+            .scaleEffect(pulse && beat && !reduceMotion ? 1.05 : 1)
+            .animation(pulse ? .easeInOut(duration: 0.45).repeatForever(autoreverses: true) : .default, value: beat)
+            .onChange(of: pulse, initial: true) { _, on in beat = on }
+    }
+
+    private func face(_ shape: RoundedRectangle) -> some View {
         Label(title, systemImage: icon)
             .lineLimit(nil)
             .fixedSize(horizontal: false, vertical: true)
@@ -1391,6 +1538,17 @@ private struct BearMeter: View {
         .background(ink, in: Capsule())
         .overlay(Capsule().strokeBorder(danger ? honey : sky.opacity(0.8), lineWidth: danger ? 2 : 1))
         .shadow(color: danger ? ember.opacity(0.7) : ink.opacity(0.4), radius: 3, y: 2)
+        .overlay(alignment: .top) {
+            if danger && clash.teach {
+                Text("TAP DODGE!")
+                    .font(.system(size: 17, weight: .black, design: .rounded))
+                    .foregroundStyle(ink)
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(honey, in: Capsule())
+                    .fixedSize()
+                    .offset(y: -34)
+            }
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(danger ? "Bear charging" : "Bear health")
         .accessibilityValue("\(Int((hp * 100).rounded())) percent")

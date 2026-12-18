@@ -111,7 +111,7 @@ enum FrontierProject: CaseIterable, Equatable, Hashable {
         case .lumberCrew: return "A new lumberjack works automatically."
         case .weaponForge: return "Weapon damage increased."
         case .workerPacks: return "Lumberjacks carry more planks."
-        case .hunterPatrol: return "Hunters bring in automatic rewards."
+        case .hunterPatrol: return "Hunters hunt faster and hit harder."
         case .counterRacks: return "Each counter holds more cooked food."
         case .waitingShelter: return "The settlement can support a longer line."
         case .townCrier: return "Hungry customers arrive faster."
@@ -306,11 +306,20 @@ enum Tuning {
     static let baseCapacity = 8
     static let baseWorkerCarryCapacity = 4
     static let workerCarryCapacityPerUpgrade = 2
+    /// Extra planks per lumberjack trip once the camp buys Bigger Pack.
+    static let biggerPackWorkerBonus = 4
+    /// Seconds between Tuk's hunts after Expand camp, before Hunter Patrol
+    /// (whose first level hunts every 13.9 s).
+    static let campHunterInterval: TimeInterval = 18
     static let plankValue = 2
     static let mealValue = 10
     static let bearBounty = 6
     static let chopInterval: TimeInterval = 0.36
     static let treeHits = 3
+    /// Phase 3.3 experiment, off until playtests pick a curve. The
+    /// front-loaded mill pays double for two hours, less after, and the same
+    /// total over a full shift. Debug builds can try it with `-offlineFront`.
+    static let frontLoadedOffline = false
     static let cookSeconds: TimeInterval = 3.2
     static let cookSlots = 4
     static let cookedPileMax = 6
@@ -350,14 +359,17 @@ enum Tuning {
         BuildStep(key: "serve", title: "SERVE MEALS", price: 100, position: tablePos),
         BuildStep(key: "helper1", title: "HIRE LUMBERJACK", price: 150, position: CGPoint(x: 170, y: 40)),
         BuildStep(key: "expand", title: "EXPAND CAMP", price: 220, position: CGPoint(x: 0, y: -60)),
-        BuildStep(key: "helper2", title: "HIRE LUMBERJACK", price: 300, position: CGPoint(x: 170, y: -60)),
-        BuildStep(key: "mega", title: "BIGGER PACK", price: 420, position: CGPoint(x: -170, y: -60)),
-        BuildStep(key: "hall", title: "GRAND CABIN", price: 600, position: CGPoint(x: -190, y: 320)),
+        // Prices after Lumberjack 1 were cut on Dec 16 from 300/420/600 to bring
+        // the Grand Cabin closer to minute 15. A pad already funded past its
+        // new price finishes on the next visit.
+        BuildStep(key: "helper2", title: "HIRE LUMBERJACK", price: 275, position: CGPoint(x: 170, y: -60)),
+        BuildStep(key: "mega", title: "BIGGER PACK", price: 380, position: CGPoint(x: -170, y: -60)),
+        BuildStep(key: "hall", title: "GRAND CABIN", price: 550, position: CGPoint(x: -190, y: 320)),
         // Appended after "hall" on purpose: saves that already finished the
         // old 8-step camp (step == 8) pick this up as their next objective
         // without disturbing their frontier index.
         BuildStep(key: "server", title: "HIRE SERVER", price: 800, position: CGPoint(x: 0, y: -150)),
-        BuildStep(key: "runner", title: "HIRE RUNNER", price: 1_000, position: CGPoint(x: 0, y: 90))
+        BuildStep(key: "runner", title: "HIRE COOK", price: 1_000, position: CGPoint(x: 0, y: 90))
     ]
 
     /// Do not reorder this legacy cycle. Existing saves store only a numeric
@@ -578,6 +590,8 @@ struct HuntingHornStatus: Equatable {
     let isAttracting: Bool
     let brassMarksRemaining: Int
     let marksRemaining: Int
+    /// The first call is free, then one free call each calendar day.
+    let freeCallAvailable: Bool
     let lockedBounty: Int
     let currentBounty: Int
     let activationID: String?
@@ -620,6 +634,7 @@ private struct CampRewards: Codable {
     static let brassMarks = 3
     static let dailyBrassBonuses = 2
     static let offlineCapHours = 8
+    static let offlineFrontHours = 2
 
     var sledReadyAt: Date?
     var sledClaimed = false
@@ -636,7 +651,16 @@ private struct CampRewards: Codable {
         (markedHunts?.marksRemaining ?? 0) + (bankedHunts?.reduce(0) { $0 + $1.marksRemaining } ?? 0)
     }
     var brassBonusesUsed: Int?
+    /// Asked once: nil until then, true if the player wants Oren's reminder.
+    var reminderChoice: Bool?
     var appliedHornTokens: Set<String> = []
+    // Absent on older saves: their first free call is still waiting.
+    var freeHornDay: Int?
+    /// Timed builds: which pad is being built ("s8", "f3") and when it opens.
+    var buildPadID: String?
+    var buildReadyAt: Date?
+    /// Calendar day the free rush was last used; nil means today's is waiting.
+    var freeRushDay: Int?
 
     mutating func advanceHornDay(to day: Int) {
         guard day > hornDay else { return }
@@ -1008,6 +1032,8 @@ final class Economy {
         var rewards = campRewards
         rewards.offlineReceipt = nil
         rewards.takings = nil
+        rewards.buildPadID = nil
+        rewards.buildReadyAt = nil
         let fresh = CampSave(
             money: 0, step: 0, frontierStep: 0, paidIntoCurrentPad: 0,
             regionalScheduleStartIndex: 0,
@@ -1155,6 +1181,8 @@ final class Economy {
             frontierStep += 1
         }
         paidIntoCurrentPad = 0
+        campRewards.buildPadID = nil
+        campRewards.buildReadyAt = nil
         if isOpenFrontier {
             trialBearHunts = 0
             trialMealsServed = 0
@@ -1167,6 +1195,85 @@ final class Economy {
             campRewards.sledReadyAt = now.addingTimeInterval(CampRewards.sledTripDuration)
         }
         save(now: now, flush: completedStep.key == "fire")
+    }
+
+    // MARK: Timed builds
+
+    /// One rewarded video takes this much off a build that is under way.
+    static let rushSeconds: TimeInterval = 15 * 60
+    #if DEBUG
+    /// UI tests and fixtures that need builds to finish at once.
+    static let instantBuilds = ProcessInfo.processInfo.arguments.contains("-instantBuilds")
+    #else
+    static let instantBuilds = false
+    #endif
+
+    /// Real time a paid build takes before it opens. The first fifteen
+    /// minutes stay instant; from the Grand Cabin on, a paid project is
+    /// raised over minutes, so a session ends on a visible timer that
+    /// brings the player back. It always finishes on its own.
+    static func buildSeconds(key: String, frontierIndex: Int?) -> TimeInterval {
+        if instantBuilds { return 0 }
+        if let i = frontierIndex {
+            let early: [TimeInterval] = [5, 8, 12, 16, 20, 30]
+            let minutes = i < early.count ? early[i] : min(120, 30 + 6 * TimeInterval(i - early.count + 1))
+            return minutes * 60
+        }
+        switch key {
+        case "hall": return 60
+        case "server": return 2 * 60
+        case "runner": return 3 * 60
+        default: return 0
+        }
+    }
+
+    private var currentPadID: String { step < Tuning.steps.count ? "s\(step)" : "f\(frontierStep)" }
+
+    /// Seconds the current pad takes once paid (0 for an instant build).
+    var currentBuildSeconds: TimeInterval {
+        guard let s = currentStep else { return 0 }
+        // Open Frontier starts an expedition: never make the player wait for it.
+        if s.frontierProject == .openFrontier { return 0 }
+        return Self.buildSeconds(key: s.key, frontierIndex: step < Tuning.steps.count ? nil : frontierStep)
+    }
+
+    /// When the paid current pad opens, or nil if it is not under way.
+    var buildReadyAt: Date? {
+        guard campRewards.buildPadID == currentPadID else { return nil }
+        return campRewards.buildReadyAt
+    }
+
+    /// True once a paid pad may open. The first call for a timed pad starts
+    /// its clock and saves it, so the wait survives a relaunch.
+    func buildIsReady(now: Date = Date()) -> Bool {
+        guard currentPadHasAllRequirements else { return false }
+        let seconds = currentBuildSeconds
+        guard seconds > 0 else { return true }
+        if let ready = buildReadyAt { return now >= ready }
+        campRewards.buildPadID = currentPadID
+        campRewards.buildReadyAt = now.addingTimeInterval(seconds)
+        save(now: now, flush: true)
+        return false
+    }
+
+    /// Takes time off the build under way. Returns false if none is.
+    @discardableResult
+    func rushBuild(seconds: TimeInterval = Economy.rushSeconds, now: Date = Date()) -> Bool {
+        guard let ready = buildReadyAt, ready > now else { return false }
+        campRewards.buildReadyAt = max(now, ready.addingTimeInterval(-seconds))
+        save(now: now, flush: true)
+        return true
+    }
+
+    /// One free rush a calendar day, before any video is offered.
+    func freeRushAvailable(now: Date = Date()) -> Bool {
+        campRewards.freeRushDay != Self.hornDay(at: now)
+    }
+
+    func claimFreeRush(now: Date = Date()) -> Bool {
+        guard buildReadyAt.map({ $0 > now }) == true, freeRushAvailable(now: now) else { return false }
+        campRewards.freeRushDay = Self.hornDay(at: now)
+        return rushBuild(now: now)
     }
 
     /// Build and store a brand-new expedition run for the chapter the
@@ -1217,7 +1324,8 @@ final class Economy {
     func claimOfflineLumberCash(now: Date = Date()) -> Int {
         let secondsAway = now.timeIntervalSince(lastActiveAt)
         let cappedMinutes = min(secondsAway, Double(CampRewards.offlineCapHours * 3_600)) / 60
-        let base = secondsAway >= 90 ? Int(cappedMinutes * offlineLumberRatePerMinute) : 0
+        let paid = Self.offlinePaidMinutes(cappedMinutes, frontLoaded: frontLoadedOffline)
+        let base = secondsAway >= 90 ? Int(paid * offlineLumberRatePerMinute) : 0
         let reward = creditIncome(base)
         if reward > 0 {
             let unreadCash = (campRewards.offlineReceipt?.cash ?? 0) + reward
@@ -1237,6 +1345,64 @@ final class Economy {
         Double(lumberjackCount * workerPlankValue) * 0.35
     }
 
+    /// What a minute away pays once legacy income is applied.
+    private var offlinePayRatePerMinute: Double {
+        offlineLumberRatePerMinute * (1 + Double(retirements) / 4)
+    }
+
+    var frontLoadedOffline: Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-offlineFront") { return true }
+        #endif
+        return Tuning.frontLoadedOffline
+    }
+
+    /// Minutes of pay for `minutes` away, already capped at a full shift.
+    static func offlinePaidMinutes(_ minutes: Double, frontLoaded: Bool) -> Double {
+        let m = max(0, minutes)
+        guard frontLoaded else { return m }
+        let front = Double(CampRewards.offlineFrontHours * 60)
+        let cap = Double(CampRewards.offlineCapHours * 60)
+        return min(m, front) * 2 + max(0, m - front) * (cap - 2 * front) / (cap - front)
+    }
+
+    /// The inverse: minutes away to earn `paid` minutes of pay, or nil past a full shift.
+    static func offlineAwayMinutes(forPaidMinutes paid: Double, frontLoaded: Bool) -> Double? {
+        let cap = Double(CampRewards.offlineCapHours * 60)
+        guard paid <= cap else { return nil }
+        guard frontLoaded else { return max(0, paid) }
+        let front = Double(CampRewards.offlineFrontHours * 60)
+        if paid <= 2 * front { return max(0, paid) / 2 }
+        return front + (paid - 2 * front) * (cap - front) / (cap - 2 * front)
+    }
+
+    /// Cash the current build still needs beyond what's on hand.
+    var nextBuildShortfall: Int? {
+        guard let s = currentStep else { return nil }
+        return max(0, s.price - paidIntoCurrentPad - money)
+    }
+
+    /// Minutes away for Oren's mill to earn `cash`: nil with no mill or
+    /// past a full shift.
+    func awayMinutes(toEarn cash: Int) -> Double? {
+        let rate = offlinePayRatePerMinute
+        guard rate > 0 else { return nil }
+        return Self.offlineAwayMinutes(forPaidMinutes: Double(max(0, cash)) / rate, frontLoaded: frontLoadedOffline)
+    }
+
+    /// What a full shift away pays.
+    var fullShiftEarnings: Int {
+        Int(Self.offlinePaidMinutes(Double(CampRewards.offlineCapHours * 60), frontLoaded: frontLoadedOffline)
+            * offlinePayRatePerMinute)
+    }
+
+    var reminderChoice: Bool? { campRewards.reminderChoice }
+
+    func setReminderChoice(_ wanted: Bool) {
+        campRewards.reminderChoice = wanted
+        save(flush: true)
+    }
+
     func campRewardsStatus(now: Date = Date()) -> CampRewardsStatus {
         let hornDay = Self.hornDay(at: now)
         let todayUsesStoredAllowance = hornDay <= campRewards.hornDay
@@ -1247,6 +1413,7 @@ final class Economy {
             isAttracting: hornUnlocked && markedHunts?.attractsBears == true,
             brassMarksRemaining: max(0, CampRewards.dailyBrassBonuses - brassUsed),
             marksRemaining: campRewards.totalMarks,
+            freeCallAvailable: hornUnlocked && (campRewards.freeHornDay ?? 0) < hornDay,
             lockedBounty: markedHunts?.bounty ?? 0,
             currentBounty: bearBounty,
             activationID: markedHunts?.activationID
@@ -1263,7 +1430,7 @@ final class Economy {
             orenSignEarned: routeCompleted,
             orenHired: isBuilt("helper1"),
             offlineReceipt: campRewards.offlineReceipt,
-            offlineRatePerMinute: offlineLumberRatePerMinute * (1 + Double(retirements) / 4),
+            offlineRatePerMinute: offlinePayRatePerMinute,
             offlineCapHours: CampRewards.offlineCapHours,
             horn: horn
         )
@@ -1278,8 +1445,41 @@ final class Economy {
         return CampRewards.sledCash
     }
 
+    /// The horn waits until the player has a stove for the extra meat and has
+    /// won one hunt by hand. Camps past the first hire, and anyone who has
+    /// already used the horn, keep access.
     private var hornUnlocked: Bool {
-        isBuilt("hunt")
+        guard isBuilt("hunt") else { return false }
+        if campRewards.totalMarks > 0 || !campRewards.appliedHornTokens.isEmpty
+            || campRewards.freeHornDay != nil || (campRewards.brassBonusesUsed ?? 0) > 0 { return true }
+        return isBuilt("helper1") || (isBuilt("serve") && campRewards.chiefHuntRecorded)
+    }
+
+    /// True once the Chief has won a hunt in this camp since the fire.
+    var chiefHasHunted: Bool { campRewards.chiefHuntRecorded }
+
+    #if DEBUG
+    /// UI tests: the Chief has hunted and today's free horn call is spent.
+    func debugSpendFreeHorn(now: Date = Date()) {
+        campRewards.chiefHuntRecorded = true
+        campRewards.freeHornDay = Self.hornDay(at: now)
+        save(now: now, flush: true)
+    }
+    #endif
+
+    /// Grants the same single marked hunt as a completed ad, once per day.
+    @discardableResult
+    func claimFreeHornCall(now: Date = Date()) -> Bool {
+        let day = Self.hornDay(at: now)
+        guard hornRewardReservation == nil, hornUnlocked, expeditionLocation == .camp,
+              (campRewards.freeHornDay ?? 0) < day else { return false }
+        if let existing = campRewards.markedHunts {
+            if campRewards.bankedHunts == nil { campRewards.bankedHunts = [] }
+            campRewards.bankedHunts?.append(existing)
+        }
+        campRewards.freeHornDay = day
+        grantHuntMarks(token: UUID().uuidString, attractsBears: true, now: now)
+        return true
     }
 
     private static func hornDay(at date: Date) -> Int {
@@ -1422,8 +1622,12 @@ final class Economy {
     }
 
     var workerCarryLevel: Int { frontierLevel(for: .workerPacks) }
-    var workerCarryCapacity: Int {
-        Tuning.baseWorkerCarryCapacity + workerCarryLevel * Tuning.workerCarryCapacityPerUpgrade
+    var workerCarryCapacity: Int { workerCarryCapacity(atLevel: workerCarryLevel) }
+    /// The camp's Bigger Pack fits the lumberjacks too: twice the planks a
+    /// trip, so fewer walks to the market. Lumber Packs add to that later.
+    private func workerCarryCapacity(atLevel level: Int) -> Int {
+        Tuning.baseWorkerCarryCapacity + (isBuilt("mega") ? Tuning.biggerPackWorkerBonus : 0) +
+            level * Tuning.workerCarryCapacityPerUpgrade
     }
     var workerLumberCarryCapacity: Int { workerCarryCapacity }
     var workerCarryUpgradeCost: Int { nextFrontierOffer(for: .workerPacks).price }
@@ -1433,8 +1637,7 @@ final class Economy {
                                        nextLevel: workerCarryLevel + 1,
                                        cost: next.price,
                                        currentCapacity: workerCarryCapacity,
-                                       nextCapacity: Tuning.baseWorkerCarryCapacity +
-                                           (workerCarryLevel + 1) * Tuning.workerCarryCapacityPerUpgrade,
+                                       nextCapacity: workerCarryCapacity(atLevel: workerCarryLevel + 1),
                                        isCurrentFrontierProject: currentStep?.key == next.key)
     }
 
@@ -1458,6 +1661,27 @@ final class Economy {
         return max(1, bearMeatDrop / 2 + (hunterAutomationCount - 1) / 2)
     }
     var hunterAutomationUpgradeCost: Int { nextFrontierOffer(for: .hunterPatrol).price }
+
+    // MARK: Tuk, the camp hunter (3D)
+
+    /// From Expand camp, Tuk hunts the second bear himself and carries its
+    /// meat to the stove, so the camp's extra ground pays. Hunter Patrol
+    /// later makes him faster and stronger; until then he is deliberately
+    /// slower than its first level and always leaves the Chief a bear.
+    var campHunterActive: Bool { hunterAutomationUnlocked || isBuilt("expand") }
+    var campHunterLeavesChiefABear: Bool { !hunterAutomationUnlocked }
+    var campHunterInterval: TimeInterval {
+        hunterAutomationUnlocked ? hunterAutomationInterval : Tuning.campHunterInterval
+    }
+    var campHunterAttackDamage: Int {
+        hunterAutomationUnlocked ? hunterAutomationAttackDamage : weaponDamage
+    }
+    var campHunterBounty: Int {
+        hunterAutomationUnlocked ? hunterAutomationBounty : max(1, bearBounty / 2)
+    }
+    var campHunterMeat: Int {
+        hunterAutomationUnlocked ? hunterAutomationMeatPerCycle : 1
+    }
     var huntingAutomationStats: HuntingAutomationStats {
         HuntingAutomationStats(count: hunterAutomationCount,
                                isUnlocked: hunterAutomationUnlocked,
@@ -1521,6 +1745,10 @@ final class Economy {
     var chiefSpeed: CGFloat {
         Tuning.chiefSpeed * (isBuilt("mega") ? 1.12 : 1.0)
     }
+
+    /// Seconds between the Chief's axe swings. The Bigger Pack step also
+    /// brings a sharper axe: about 17% faster chopping.
+    var chopInterval: TimeInterval { isBuilt("mega") ? 0.30 : Tuning.chopInterval }
     var helperSpeed: CGFloat {
         Tuning.helperSpeed * (1 + CGFloat(frontierLevel(for: .lumberDepot)) * 0.06)
     }

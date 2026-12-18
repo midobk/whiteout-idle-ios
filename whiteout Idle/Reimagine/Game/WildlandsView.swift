@@ -7,6 +7,10 @@ import Combine
 private struct Valley: Codable {
     var number = 1
     var visited = Set<Int>()
+    /// New camps put the first valley's rescue at the nearest stop, so the
+    /// first dog is a short walk away. Absent on older saves, which keep
+    /// their layout mid-valley.
+    var rescueFirst: Bool? = true
     var complete: Bool { visited.count == 6 }
     var region: Int { (number - 1) % 4 }
     var title: String {
@@ -16,6 +20,7 @@ private struct Valley: Codable {
         var rng = SplitMix(seed: UInt64(number))
         var goods = ["berries", "ore", "fish", "rescue", ["berries","fish","ore","rescue"][region], "coins"]
         goods.shuffle(using: &rng)
+        if number == 1, rescueFirst == true, let r = goods.firstIndex(of: "rescue") { goods.swapAt(0, r) }
         return goods.enumerated().map { i, kind in
             let x = Float.random(in: 2.2...2.8, using: &rng) * (i.isMultiple(of: 2) ? -1 : 1)
             let z = Float(4 - (i / 2) * 4) + Float.random(in: -0.45...0.45, using: &rng)
@@ -66,8 +71,15 @@ private final class WildlandsTrip: ObservableObject {
         guard valley.visited.insert(i).inserted else { return }
         let site = valley.sites[i]
         save()
+        let dogsBefore = village.dogs.count
         reward(site.kind, site.count)
-        message = site.kind == "rescue" ? "Survivor & sled dog safe" : "+\(site.count) \(site.kind) sent to camp"
+        if site.kind == "rescue" {
+            message = village.dogs.count > dogsBefore
+                ? "\(village.dogs.name(dogsBefore)) is safe  ·  +1 pack slot"
+                : "Survivor safe  ·  +$15 to camp"
+        } else {
+            message = "+\(site.count) \(site.kind) sent to camp"
+        }
         if valley.complete {
             let bonus = 25 + min(75, valley.number * 3)
             reward("coins", bonus)

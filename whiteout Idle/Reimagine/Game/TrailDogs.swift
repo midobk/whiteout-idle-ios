@@ -101,6 +101,8 @@ final class TrailDogs: ObservableObject {
 
 struct TrailDogsPanel: View {
     @ObservedObject var dogs: TrailDogs
+    /// Opens Explore, where the first pup waits at the nearest site.
+    var onExplore: (() -> Void)?
     @State private var editing = false
     @State private var selected = 0
     @State private var draft = ""
@@ -186,6 +188,11 @@ struct TrailDogsPanel: View {
                         Button("Set lead") { dogs.promote(i) }.buttonStyle(.bordered).tint(mint)
                     }
                 }
+            } else if i == 0 && dogs.count == 0, let onExplore {
+                Text("Sela’s map shows a pup stranded past the ridge. It’s the first stop on the trail.")
+                Button("Follow Sela’s map", action: onExplore)
+                    .buttonStyle(.borderedProminent).tint(mint).foregroundStyle(Color(hex: 0x0A2234))
+                    .accessibilityIdentifier("followMap")
             } else if i == dogs.count && dogs.goods >= breed.threshold {
                 Text(i == 0 ? "A puppy is sheltering beside the fire." : "A trader spotted fresh paw prints in the snow.")
                 Button("Rescue \(breed.name)") { _ = dogs.rescue() }

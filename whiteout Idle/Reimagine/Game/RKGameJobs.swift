@@ -90,7 +90,9 @@ extension RKGame {
             }
             if meat + larder > 0 && oven < eco.cookedPileCapacity { return .cook }
         }
-        if availableBear != nil, meat + larder < 9 {
+        // Without a stove a hunt pays only its bounty. Offer one to learn the
+        // fight, then keep the Chief logging until the cookhouse is funded.
+        if availableBear != nil, meat + larder < 9, eco.isBuilt("serve") || !eco.chiefHasHunted {
             return health <= swipeDamage ? .rest : .hunt
         }
         return nearestTree(to: chief.pos) == nil ? .working("Pines regrowing…") : .chop
@@ -127,6 +129,8 @@ extension RKGame {
             guard let t = chopping, !chief.moving, t.ready, packRoom > 0,
                   simd_distance(chief.pos, t.pos) < 1.85, !powerPending else { return }
             powerPending = true
+            session.mark("powerChop")
+            hud.pulseWork = false
             chief.chop(power: true)
             after(RKAction.powerChop.hit, owner: chief, token: chief.token) { [weak self] in
                 guard let self, t.ready else { return }
@@ -139,6 +143,8 @@ extension RKGame {
             guard let b = bears.first(where: { $0.windingUp && $0.fighter === chief }) else { return }
             b.windingUp = false
             b.dodged = true
+            if b.teaching { b.teaching = false; hud.pulseWork = false }
+            session.mark("dodge")
             // Accept early input immediately but time the sidestep to the paw.
             let lead = max(0, b.warningStarted + b.warningDuration - clock - RKAction.evade.hit)
             after(lead, owner: chief, token: chief.token) { [weak self] in
@@ -183,8 +189,10 @@ extension RKGame {
         chief.tool("axe", false)
         if cooking {
             cooking = false
-            setSlot("cookstation", id: eco.isBuilt("serve") ? "prp_cookstation_idle" : nil,
-                    at: Site.cookstation, yaw: Site.cookstationYaw)
+            if !staffCooking {
+                setSlot("cookstation", id: eco.isBuilt("serve") ? "prp_cookstation_idle" : nil,
+                        at: Site.cookstation, yaw: Site.cookstationYaw)
+            }
         }
         updateLoad()
         return chief.token
@@ -240,6 +248,7 @@ extension RKGame {
         let tk = begin()
         let me = chief!
         if health <= 0 {
+            session.mark("knockout")
             // Rescue is immediate so steering cannot interrupt the knockout.
             me.relocate(to: Site.fireStand)
             me.face(Site.fire)
@@ -278,7 +287,7 @@ extension RKGame {
             me.face(t.pos)
             me.tool("axe", true)
             var hits = 0
-            self.every(Float(Tuning.chopInterval), owner: me, token: tk) { [weak self] in
+            self.every(Float(self.eco.chopInterval), owner: me, token: tk) { [weak self] in
                 guard let self, !self.powerPending, t.ready else { return }
                 me.chop(power: false)
                 self.after(RKAction.chop.hit, owner: me, token: tk) { [weak self] in
@@ -347,6 +356,7 @@ extension RKGame {
     }
 
     private func fellTree(_ t: Tree) {
+        if !powerPending { session.mark("tree.slow") }
         RKSound.shared.play(.falling, volume: 0.23, gap: 0.5)
         t.alive = false
         t.notch?.removeFromParent()
@@ -410,6 +420,7 @@ extension RKGame {
 
     func sellPlanks(atMarket: Bool = true) {
         guard planks > 0 else { return }
+        session.mark("sale")
         eco.earn(planks * eco.plankValue)
         hud.village.board.record(.sold, planks)
         hud.village.dogs.recordDelivery(planks)
@@ -564,7 +575,7 @@ extension RKGame {
             self.impact(at: contact)
             RKSound.shared.play(.chop, volume: player ? 0.34 : 0.15, gap: 0.14)
             if player && self.haptics { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
-            let damage = player ? self.eco.weaponDamage : self.eco.hunterAutomationAttackDamage
+            let damage = player ? self.eco.weaponDamage : self.eco.campHunterAttackDamage
             self.hurtBear(b, damage, by: fighter)
             self.after(RKAction.strike.duration - RKAction.strike.hit + 0.035, owner: fighter, token: tk) { [weak self] in
                 guard let self else { return }
@@ -681,6 +692,13 @@ extension RKGame {
         fighter.play("idle")
         b.warningStarted = clock
         b.warningDuration = player ? 0.92 : 0.54
+        b.teaching = false
+        if player, eco.retirements == 0, eco.frontierStep == 0, session.count("teach.dodge") < 2 {
+            session.mark("teach.dodge")
+            b.teaching = true
+            b.warningDuration = 1.85
+            hud.pulseWork = true
+        }
         #if DEBUG
         if player, !b.dodged, ProcessInfo.processInfo.arguments.contains("-slowDodge") {
             b.warningDuration = 3
@@ -704,6 +722,7 @@ extension RKGame {
         }
         after(b.warningDuration, owner: fighter, token: tk) { [weak self] in
             guard let self, b.fighter === fighter else { return }
+            if b.teaching { b.teaching = false; self.hud.pulseWork = false }
             guard self.canReach(b, from: fighter) else { self.abandonHunt(b, fighter); return }
             if b.windingUp {
                 b.windingUp = false
@@ -730,7 +749,7 @@ extension RKGame {
             return
         }
         let player = fighter === chief
-        let bounty = player ? eco.bearBounty : eco.hunterAutomationBounty
+        let bounty = player ? eco.bearBounty : eco.campHunterBounty
         let bonus = b.dodged && player ? bounty : 0
         b.windingUp = false
         b.state = .dying
@@ -741,6 +760,7 @@ extension RKGame {
         RKSound.shared.play(.fireWhoosh)
         if bonus > 0 { popup("Perfect!", at: b.actor.pos, lift: 1.9) }
         if player {
+            session.mark(bonus > 0 ? "hunt.perfect" : "hunt.win")
             finishingBlow = (b.actor.pos, clock + 0.58)
             // Reserve a plank slot until a cookhouse can consume meat.
             let into = min(eco.bearMeatDrop, max(0, packRoom - (eco.isBuilt("serve") ? 0 : 1)))
@@ -755,10 +775,11 @@ extension RKGame {
             rewards.refresh()
         } else {
             eco.earn(bounty)
+            session.mark("hunt.tuk")
             // Bank the catch as soon as it's won so relaunching mid-delivery
             // keeps it. Tuk carries it to the kitchen, never to the Chief.
-            larder += eco.hunterAutomationMeatPerCycle
-            fighter.cargo.set(raw: eco.hunterAutomationMeatPerCycle)
+            larder += eco.campHunterMeat
+            fighter.cargo.set(raw: eco.campHunterMeat)
         }
         after(1.15, owner: b.actor, token: b.actor.token) { [weak self] in
             guard let self else { return }
@@ -770,6 +791,7 @@ extension RKGame {
 
     private func release(_ b: RKBear) {
         guard b.state == .fighting else { return }
+        if b.teaching { b.teaching = false; hud.pulseWork = false }
         b.state = .roaming
         b.windingUp = false
         b.dodged = false
@@ -818,11 +840,14 @@ extension RKGame {
         let premium = fish > 0 && (counterMeals == 0 || Double.random(in: 0..<1) < eco.fishCustomerChance)
         if premium { fish -= 1 } else { counterMeals -= 1 }
         let price = premium ? eco.fishPrice : eco.mealPrice
+        session.mark(byChief ? "meal.chief" : "meal.staff")
         hud.village.board.record(.meals, 1)
         hud.village.dogs.recordDelivery(1)
         eco.recordCampMealServed(cash: price, inventory: inventorySnapshot, leaveAtCounter: !byChief)
         RKSound.shared.play(.serve, volume: 0.27, gap: 0.4)
         refreshTills()
+        // Staff leave the takings on the meal pad; the Chief pockets his own.
+        if !byChief { flyCash(from: c.actor.pos, to: .meals) }
         line.removeFirst()
         c.state = .leaving
         c.goal = nil
@@ -901,7 +926,9 @@ extension RKGame {
                 let paid = self.eco.depositLumber(value)
                 self.hud.village.workshop.leaveOffcuts(count)
                 if index == 0 { self.rewards.firstDelivery(value: paid) }
+                self.session.mark("lumber.delivery")
                 self.refreshTills()
+                self.flyCash(from: a.pos, to: .lumber)
                 a.cargo.set()
                 self.after(0.19, owner: a, token: tk) { [weak self] in self?.jackLoop(a) }
             }
@@ -924,6 +951,12 @@ extension RKGame {
         guard let b = free.min(by: {
             simd_distance(h.pos, $0.actor.pos) < simd_distance(h.pos, $1.actor.pos)
         }) else { return }
+        // Before Hunter Patrol, Tuk takes a bear only if another stays for
+        // the Chief: one roaming or already in a fight with him.
+        if eco.campHunterLeavesChiefABear,
+           !bears.contains(where: { $0 !== b && ($0.state == .roaming || $0.fighter === chief) }) {
+            return
+        }
         h.token += 1
         engage(b, h)
     }
@@ -963,7 +996,11 @@ extension RKGame {
             }
             return
         }
-        if oven > 0, counterRoom > 0 {
+        // As the camp's cook, Sela keeps the counter stocked first, then
+        // cooks whatever meat is in the larder while the Chief is away.
+        let counterLow = counterMeals + fish < 3
+        let canCook = larder > 0 && oven < eco.cookedPileCapacity && !cooking && !staffCooking
+        if oven > 0, counterRoom > 0, counterLow || !canCook {
             r.walk(to: Site.cookStand) { [weak self] in
                 r.face(Site.cookstation)
                 self?.after(0.20, owner: r, token: r.token) { [weak self] in
@@ -976,8 +1013,47 @@ extension RKGame {
             }
             return
         }
+        if canCook {
+            staffCook(r)
+            return
+        }
         if simd_distance(r.pos, Site.runnerRest) > 0.3 {
             r.walk(to: Site.runnerRest) { r.face(Site.cookstation) }
+        }
+    }
+
+    /// Sela cooks up to four meals from the larder, then goes back to
+    /// carrying. She steps aside the moment the Chief takes the stove.
+    private func staffCook(_ r: RKActor) {
+        r.token += 1
+        let tk = r.token
+        r.walk(to: Site.cookStand) { [weak self] in
+            guard let self, r.token == tk, !self.cooking else { return }
+            r.face(Site.cookstation)
+            self.staffCooking = true
+            self.setSlot("cookstation", id: "prp_cookstation", at: Site.cookstation, yaw: Site.cookstationYaw)
+            var made = 0
+            self.every(Float(self.eco.cookSeconds), owner: r, token: tk) { [weak self] in
+                guard let self, self.larder > 0, !self.cooking else { return }
+                self.larder -= 1
+                self.oven += 1
+                made += 1
+                self.session.mark("cook.sela")
+                self.hud.village.workshop.gather(food: 1)
+                r.play("swing")
+            } until: { [weak self] in
+                guard let self else { return true }
+                return made >= 4 || self.larder == 0 || self.cooking || self.oven >= self.eco.cookedPileCapacity
+            } done: { [weak self] in
+                guard let self else { return }
+                self.staffCooking = false
+                if made > 0 { RKSound.shared.play(.cook, volume: 0.24) }
+                if !self.cooking {
+                    self.setSlot("cookstation", id: "prp_cookstation_idle", at: Site.cookstation,
+                                 yaw: Site.cookstationYaw)
+                }
+                r.play("idle")
+            }
         }
     }
 
@@ -986,13 +1062,40 @@ extension RKGame {
     /// Plays the game the way a patient player would: used to soak-test the
     /// loop without a finger on the screen.
     func botStep() {
-        guard !isBusy(chief), let s = eco.currentStep else { return }
-        if journeyWork != nil { performJourney(); return }
+        guard let s = eco.currentStep else { return }
         let trial = eco.frontierTrialActive && !eco.frontierTrialProgress.isReady
-        if !trial, let deck = camp.deck, eco.padIsPaidOff || eco.money >= s.price - eco.paidIntoCurrentPad {
-            if !deck.standing(at: chief.pos) { orderGo(deck.center) }
+        let fighting = bears.contains { $0.state == .fighting && $0.fighter === chief }
+        // The Chief keeps logging on his own, so leave the woods for an
+        // affordable build instead of waiting for him to stand idle.
+        let free = !fighting && !onTrail && journeyWork == nil
+        // A build under way finishes by itself: take today's free rush the
+        // way a player would, then go back to work while the crew builds.
+        let underWay = eco.buildReadyAt != nil
+        if underWay, eco.freeRushAvailable(), eco.claimFreeRush() { session.mark("buildRush.free") }
+        if !trial, free, !underWay, let deck = camp.deck,
+           eco.padIsPaidOff || eco.money >= s.price - eco.paidIntoCurrentPad {
+            if !deck.standing(at: chief.pos), !(botErrand && chief.moving) {
+                botErrand = true
+                orderGo(deck.center)
+            }
             return
         }
+        // Walk over a cash pile when it's worth the trip, as a player would.
+        if free, let till = Economy.Till.allCases.max(by: { eco.waiting($0) < eco.waiting($1) }) {
+            let waiting = eco.waiting(till)
+            if waiting >= 40 || (waiting > 0 && eco.money + waiting >= s.price - eco.paidIntoCurrentPad) {
+                if !(botErrand && chief.moving), clock - botErrandAt > 8 {
+                    botErrand = true
+                    botErrandAt = clock
+                    orderGo(CampCommerce.point(till))
+                }
+                if chief.moving { return }
+            }
+        }
+        botErrand = false
+        if botPower, suggestedWork() == .power { performWork(.power); return }
+        guard !isBusy(chief) else { return }
+        if journeyWork != nil { performJourney(); return }
         if planks > 0, packRoom == 0 { orderSell(); return }
         if eco.isBuilt("serve") {
             if meat + larder > 0, oven < eco.cookedPileCapacity { orderCook(); return }
@@ -1001,7 +1104,8 @@ extension RKGame {
                 return
             }
         }
-        if eco.isBuilt("hunt"), planks < 3, meat + larder < 3,
+        // Like the work button: one hunt before the stove, then logging.
+        if eco.isBuilt("hunt"), eco.isBuilt("serve") || !eco.chiefHasHunted, planks < 3, meat + larder < 3,
            let b = bears.first(where: { $0.state == .roaming }) {
             orderHunt(b)
             return

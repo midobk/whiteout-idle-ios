@@ -75,6 +75,22 @@ final class HarvestFX {
         }
     }
 
+    private static let bill: ModelEntity? = {
+        let b = MeshBuilder()
+        b.box(0.5, 0.11, 0.34, r: 0.02, at: 0, 0, 0, color: solid(Pal.c(0x75E49E)))
+        b.box(0.13, 0.12, 0.35, r: 0.014, at: 0, 0, 0, color: solid(Pal.c(0xFFF1A3)))
+        return b.rkModel()
+    }()
+
+    /// Quiet cash from a worker to a till pile: tills fill often, so no chime.
+    func cash(from start: V3, to end: V3, camp: RKCamp) {
+        guard !UIAccessibility.isReduceMotionEnabled, let bill = Self.bill else { return }
+        for i in 0..<3 {
+            launch(bill.clone(recursive: false), in: camp, path: .deposit, start: start, end: end,
+                   arc: 0.7, duration: 0.45, angle: Float(i) * 0.3, delay: Float(i) * 0.08)
+        }
+    }
+
     func assemble(at p: V2, camp: RKCamp) {
         guard !UIAccessibility.isReduceMotionEnabled else { return }
         let center = V3(p.x, camp.height(p.x, p.y), p.y)

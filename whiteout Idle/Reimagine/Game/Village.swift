@@ -9,6 +9,10 @@ final class Village {
     var gift: ((String, Int) -> Void)?
     var walked: Float = 0
     private var flags: [Entity] = []
+    private let store: UserDefaults
+    private let seenKey = "frostwood.village.seenTabs"
+    /// Tabs the player has opened at least once.
+    private(set) var seenTabs: Set<String>
 
     init() {
         var store = UserDefaults.standard
@@ -22,6 +26,8 @@ final class Village {
         board = CampBoard(defaults: store)
         dogs = TrailDogs(defaults: store)
         workshop = WorkshopModel(defaults: store)
+        self.store = store
+        seenTabs = Set(store.stringArray(forKey: seenKey) ?? [])
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
         if !RKGameViewController.restarting && args.contains("-testCamp") && args.contains("-newCamp") && Bundle.main.bundleIdentifier == "camera.whiteout3dtest" {
@@ -31,6 +37,30 @@ final class Village {
             UserDefaults.standard.removeObject(forKey: "frostwood.wildlands.v1")
         }
         #endif
+    }
+
+    /// The journal tabs in display order, with the unlock key for each.
+    static let tabs: [(name: String, icon: String, unlock: String)] = [
+        ("Requests", "list.bullet.clipboard.fill", "requests"), ("Dogs", "pawprint.fill", "dogs"),
+        ("Workshop", "hammer.fill", "workshop"), ("Explore", "mountain.2.fill", "explore"),
+        ("Legacy", "star.fill", "legacy")
+    ]
+
+    func hasUnseenTab(in unlocks: Set<String>) -> Bool {
+        Self.tabs.contains { unlocks.contains($0.unlock) && !seenTabs.contains($0.name) }
+    }
+
+    /// False until this version first ran on the camp.
+    var tracksSeenTabs: Bool { store.object(forKey: seenKey) != nil }
+
+    func startTrackingTabs(alreadySeen: [String]) {
+        seenTabs.formUnion(alreadySeen)
+        store.set(Array(seenTabs).sorted(), forKey: seenKey)
+    }
+
+    func markSeen(_ tab: String) {
+        guard seenTabs.insert(tab).inserted else { return }
+        store.set(Array(seenTabs).sorted(), forKey: seenKey)
     }
 
     func decorate(_ camp: RKCamp) {
@@ -95,42 +125,67 @@ struct VillageJournal: View {
     let village: Village
     @ObservedObject var board: CampBoard
     @ObservedObject var model: GameHUDModel
-    @State private var section = 0
+    @State private var section = "Requests"
     @State private var exploring = false
-    private let tabs = [("Requests", "list.bullet.clipboard.fill"), ("Dogs", "pawprint.fill"),
-                        ("Workshop", "hammer.fill"), ("Explore", "mountain.2.fill"), ("Legacy", "star.fill")]
+    private var tabs: [(name: String, icon: String, unlock: String)] {
+        Village.tabs.filter { model.unlocks.contains($0.unlock) }
+    }
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 5) {
-                ForEach(tabs.indices, id: \.self) { i in
+                ForEach(tabs, id: \.name) { tab in
                     Button {
-                        if i == 3 { exploring = true } else { section = i }
+                        village.markSeen(tab.name)
+                        model.onLog?("tab.\(tab.name)")
+                        if tab.name == "Explore" { exploring = true } else { section = tab.name }
                     } label: {
                         VStack(spacing: 5) {
-                            Image(systemName: tabs[i].1).font(.system(size: 18, weight: .bold))
-                            Text(tabs[i].0).font(.caption.bold()).lineLimit(nil)
+                            Image(systemName: tab.icon).font(.system(size: 18, weight: .bold))
+                            Text(tab.name).font(.caption.bold()).lineLimit(nil)
                                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                         }
                         .frame(maxWidth: .infinity, minHeight: 58)
-                        .foregroundStyle(section == i ? Color(hex: 0x0A2234) : .white)
-                        .background(section == i ? Color(hex: 0xFFD168) : .white.opacity(0.09),
+                        .foregroundStyle(section == tab.name ? Color(hex: 0x0A2234) : .white)
+                        .background(section == tab.name ? Color(hex: 0xFFD168) : .white.opacity(0.09),
                                     in: RoundedRectangle(cornerRadius: 15))
+                        .overlay(alignment: .topTrailing) {
+                            if !village.seenTabs.contains(tab.name) && section != tab.name {
+                                Circle().fill(Color(hex: 0xFFD168)).frame(width: 9, height: 9)
+                                    .overlay(Circle().strokeBorder(Color(hex: 0x0A2234), lineWidth: 1.5))
+                                    .offset(x: -6, y: 6)
+                            }
+                        }
                     }
                     .buttonStyle(.plain)
-                    .accessibilityIdentifier("village" + tabs[i].0)
+                    .accessibilityIdentifier("village" + tab.name)
                 }
             }.padding(.horizontal, 14).padding(.vertical, 10)
             switch section {
-            case 4: LegacyPanel(model: model)
-            case 1: ScrollView { TrailDogsPanel(dogs: village.dogs).padding(16) }
-            case 2: WorkshopPanel(model: village.workshop)
+            case "Legacy": LegacyPanel(model: model)
+            case "Dogs":
+                ScrollView {
+                    TrailDogsPanel(dogs: village.dogs, onExplore: model.unlocks.contains("explore") ? {
+                        village.markSeen("Explore")
+                        model.onLog?("tab.Explore")
+                        exploring = true
+                    } : nil).padding(16)
+                }
+            case "Workshop": WorkshopPanel(model: village.workshop)
             default: CampBoardView(board: board)
             }
         }
         .frame(maxWidth: 650, maxHeight: .infinity, alignment: .top)
         .frame(maxWidth: .infinity)
         .background(Color(hex: 0x0A2234))
-        .onAppear { board.refresh(); if model.openLegacy { section = 4 } }
+        .onAppear {
+            board.refresh()
+            if model.openLegacy && model.unlocks.contains("legacy") { section = "Legacy" }
+            // Open on the newest tab the player hasn't seen yet.
+            else if let fresh = tabs.last(where: { !village.seenTabs.contains($0.name) && $0.name != "Explore" }) {
+                section = fresh.name
+            }
+            village.markSeen(section)
+        }
         .fullScreenCover(isPresented: $exploring) {
             WildlandsView(village: village, onReward: { kind, n in village.gift?(kind, n) })
         }

@@ -16,8 +16,9 @@ struct CampRewardsUI: Equatable {
 }
 
 enum CampRewardAction {
-    case claimSled, acknowledgeReceipt(String), previewBuild, claimBrassMarks
+    case claimSled, acknowledgeReceipt(String), previewBuild, claimBrassMarks, freeCall
     case loadAd, watchAd, restoreBrass, privacyOptions, huntNormally
+    case rushBuild
 }
 
 @MainActor
@@ -69,7 +70,7 @@ final class RKRewards {
                 if !previous.orenSignEarned && camp.orenSignEarned {
                     game.say("Oren", "We found the trail! Look for my new sign at the mill.")
                 } else if !previous.horn.isUnlocked && camp.horn.isUnlocked {
-                    game.say("Tuk", "The Bear Horn is ready. Watch an ad to call bears.")
+                    game.sayNext("Tuk", "The Bear Horn is ready. Your first call is free. Tap the horn beside Hunt.")
                 } else if !previous.sledIsReady && camp.sledIsReady {
                     game.say("Sela", "The sled is home. There's a letter inside.")
                 }
@@ -87,8 +88,7 @@ final class RKRewards {
         guard announceDelivery else { return }
         announceDelivery = false
         guard !game.onTrail, hud.clash == nil else { return }
-        let hourly = Int((eco.campRewardsStatus().offlineRatePerMinute * 60).rounded())
-        game.say("Oren", "First load sold for \(game.money(value)). Walk over the cash by the market. Away income is \(game.money(hourly))/h.")
+        game.say("Oren", "First load sold for \(game.money(value)). Walk over the cash by the market. I'll keep the mill going while you're away.")
     }
 
     private func handle(_ action: CampRewardAction) {
@@ -99,6 +99,7 @@ final class RKRewards {
         case .claimSled:
             guard !game.onTrail, eco.claimSled() > 0 else { return }
             RKSound.shared.play(.delivery)
+            game.offerReminder()
             game.refreshHud()
         case .acknowledgeReceipt(let id):
             eco.acknowledgeOfflineReceipt(id: id)
@@ -111,6 +112,10 @@ final class RKRewards {
         case .huntNormally:
             hud.sheet = nil
             if !game.onTrail { game.performWork(.hunt) }
+        case .freeCall:
+            guard !game.onTrail, hud.rewards.hornAvailable, eco.claimFreeHornCall() else { return }
+            game.session.mark("horn.free")
+            celebrateCall()
         case .claimBrassMarks:
             guard store.owned, hud.rewards.hornAvailable, eco.claimBrassMarks() else { return }
             hud.sheet = nil
@@ -124,7 +129,35 @@ final class RKRewards {
             showVideo(ads)
         case .restoreBrass: store.restore()
         case .privacyOptions: ads?.presentPrivacyOptions()
+        case .rushBuild:
+            guard !game.onTrail, eco.buildReadyAt.map({ $0 > Date() }) == true else { return }
+            if eco.claimFreeRush() { game.buildRushed(free: true); return }
+            guard let ads else { return }
+            if ads.status == .ready { showRushVideo(ads) } else { ads.prepare() }
         }
+    }
+
+    /// A rewarded video takes 15 minutes off the build under way. The time
+    /// is committed on earn; closing early takes nothing off.
+    private func showRushVideo(_ ads: HornAds) {
+        presentingAd = true
+        game.saveInventory()
+        RKSound.shared.suspend()
+        let economy = eco
+        var earned = false
+        ads.show(onEarn: {
+            guard !earned else { return }
+            earned = economy.rushBuild()
+        }, onClose: { [weak self] in
+            guard let self else { return }
+            self.presentingAd = false
+            if UIApplication.shared.applicationState == .active {
+                RKSound.shared.resume(onTrail: self.game.onTrail)
+            }
+            if earned { self.game.buildRushed(free: false) }
+            else { self.notice = "No time taken off. The crew keeps working." }
+            self.refresh()
+        })
     }
 
     private var canOfferVideo: Bool {
@@ -142,8 +175,11 @@ final class RKRewards {
         // can go away. Audio and the sheet wait for dismissal.
         let economy = eco
         var earned = false
-        ads.show(onEarn: {
-            if economy.earnHornReward(token: token) { earned = true }
+        ads.show(onEarn: { [weak self] in
+            if economy.earnHornReward(token: token) {
+                earned = true
+                self?.game.session.mark("horn.ad")
+            }
         }, onClose: { [weak self] in
             if !earned { economy.cancelHornReward(token: token) }
             guard let self else { return }

@@ -10,6 +10,7 @@
 import UIKit
 import RealityKit
 import simd
+import UserNotifications
 
 /// A pine the Chief can chop: three planks, then it falls and regrows.
 final class Tree {
@@ -47,6 +48,8 @@ final class RKBear {
     var warningStarted: Float = 0
     var warningDuration: Float = 0.92
     var dodged = false
+    /// The first charges in a new camp wind up slowly with a Dodge prompt.
+    var teaching = false
     var state: State = .roaming
     weak var fighter: RKActor?
     var respawnAt: Float = 0
@@ -89,7 +92,11 @@ final class RKGame {
         static let fireStand = V2(0, 3.28)
         static let stall = V2(-2.45, 7.23)
         static let stallYaw: Float = 0.5
-        static let stallStands = [V2(-1.97, 8.11), V2(-1.01, 7.48), V2(-2.92, 8.61), V2(-1.01, 8.75), V2(-2.03, 9.33)]
+        // The two outer selling spots flank the lumber cash pad instead of
+        // standing on it (it lies 1.9 m out along the stall's front axis).
+        static let stallStands = [V2(-1.97, 8.11), V2(-1.01, 7.48), V2(-2.92, 8.61), V2(-0.09, 8.11), V2(-2.99, 9.69)]
+        /// The lumber till's cash pad: square to the stall, just past its deck.
+        static let lumberTill = stall + V2(sin(stallYaw), cos(stallYaw)) * 1.9
         static let block = V2(-6.69, 6.8)
         static let jackStands = [V2(-5.59, 6.55), V2(-6.61, 7.94), V2(-7.84, 6.76), V2(-6.78, 5.66)]
         static let mill = V2(-6.72, 1.82)
@@ -104,6 +111,9 @@ final class RKGame {
         static let counter = V2(5.31, -8.42)
         static let serveStand = V2(5.31, -10.06)
         static let counterSide = V2(6.91, -8.74)
+        /// Middle of the striped canopy over stove, crate and counter. Its two
+        /// posts stand inside the stove's and the counter's footprints.
+        static let kitchenCanopy = V2(4.1, -8.9)
         static let runnerRest = V2(2.12, -5.12)
 
         static let bearGround = V2(0, -24.8)
@@ -131,6 +141,8 @@ final class RKGame {
         static let exit = V2(-2.4, 16.5)
         static let selaStand = V2(3.36, 10.05)
         static let woodlot = [V2(3.85, 5.19), V2(6.59, 6.22), V2(4.57, 8.78)]
+        /// Grows in when the camp expands, so a 12-plank pack doesn't wait on regrowth.
+        static let expandPine = V2(7.3, 8.75)
 
         /// Where the pad for each camp step stands.
         static let pads: [String: V2] = [
@@ -179,10 +191,19 @@ final class RKGame {
     let dogTeam = TrailDogTeam()
     let harvestFX = HarvestFX()
     lazy var rewards = RKRewards(game: self)
+    /// Playtest log and one-time tips for the camp's first minutes.
+    lazy var session = FirstSession(startingStep: eco.step)
+    /// Lines waiting for the one on screen (see `sayNext`).
+    var queuedLines: [(name: String, line: String, hold: Float)] = []
     /// Debug: keep the look chosen on the command line.
     var fixedLook = false
     /// Debug: play by itself, to soak-test the loop.
     var bot = false
+    /// Debug: `-bot power` plays the engaged player and taps every Power chop.
+    var botPower = false
+    /// Debug: the bot is walking to a build or a cash pile.
+    var botErrand = false
+    var botErrandAt: Float = -100
     /// Debug: keep the camera where the launch arguments put it instead of
     /// letting it follow the Chief (the tests that tap fixed screen points).
     var staticCamera = false
@@ -232,6 +253,8 @@ final class RKGame {
     var counterOpen = false
     private var marenServing = false
     var cooking = false
+    /// Sela at the stove (after Hire Cook). Separate from the Chief's `cooking`.
+    var staffCooking = false
     private var nextSpawn: Float = 0
     private var nextHunt: Float = 0
     private var sayToken = 0
@@ -282,6 +305,9 @@ final class RKGame {
                 }
             }
             eco = Economy(defaults: defaults)
+            if !RKGameViewController.restarting && args.contains("-newCamp") && args.contains("-hornUsed") {
+                eco.debugSpendFreeHorn()
+            }
             if !RKGameViewController.restarting && args.contains("-newCamp") && args.contains("-packedCamp") {
                 eco.campInventory = CampInventory(planks: 5, meat: 3, larder: 9, oven: 0, counter: 0, fish: 0, health: eco.playerMaxHealth)
             }
@@ -312,6 +338,9 @@ final class RKGame {
     }
 
     func start() {
+        session.watch(hud)
+        hud.onLog = { [weak self] event in self?.session.mark(event) }
+        hud.onReminder = { [weak self] wanted in self?.chooseReminder(wanted) }
         connectVillage()
         chief = makeActor("chr_chief", at: V2(-2.0, 2.12), facing: Site.fire, speed: metres(eco.chiefSpeed))
         maren = makeActor("chr_server", at: V2(1.9, 2.3), facing: Site.fire, speed: 2.3)
@@ -406,24 +435,124 @@ final class RKGame {
         if driving { chief?.play("idle"); driving = false }
         hud.stick.end()
         saveInventory()
+        session.exit(step: eco.step)
         eco.markCampInactive()
+        scheduleMillReminder()
     }
 
     func resume() {
         if !rewards.presentingAd { RKSound.shared.resume(onTrail: onTrail) }
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [Self.millReminderID])
+        center.removeDeliveredNotifications(withIdentifiers: [Self.millReminderID])
         let cash = eco.claimOfflineLumberCash()
-        if cash > 0 { say("Maren", "The mill earned \(money(cash)) while you were away.") }
+        if cash > 0 {
+            // Lead with what the time away bought.
+            var line = "The mill earned \(money(cash)) while you were away."
+            if let s = eco.currentStep, let need = eco.nextBuildShortfall, !onTrail {
+                line += need == 0 ? " That pays for \(buildNoun(s))!" : " \(money(need)) more for \(buildNoun(s))."
+            }
+            say("Maren", line, hold: 9)
+        }
         refreshHud()
     }
 
+    // MARK: - Oren's forecast and reminder
+
+    static let millReminderID = "frostwood.mill"
+
+    /// The current build as a noun, for Oren's forecasts.
+    func buildNoun(_ s: BuildStep) -> String {
+        switch s.key {
+        case "fire": return "the fire pit"
+        case "hunt": return "the hunting gate"
+        case "serve": return "the cookhouse"
+        case "helper1", "helper2": return "a new lumberjack"
+        case "expand": return "the camp expansion"
+        case "mega": return "the bigger pack"
+        case "hall": return "the Grand Cabin"
+        default: return s.title.capitalized
+        }
+    }
+
+    /// What Oren's mill buys while the player is away: words for the mill
+    /// panel and the minutes until the current build is paid for.
+    func millForecast() -> (text: String, minutes: Double?)? {
+        guard eco.isBuilt("helper1"), !onTrail, let s = eco.currentStep, let need = eco.nextBuildShortfall else { return nil }
+        let noun = buildNoun(s)
+        if need == 0 { return ("You can already afford \(noun).", 0) }
+        guard let minutes = eco.awayMinutes(toEarn: need) else {
+            let hours = eco.campRewardsStatus().offlineCapHours
+            return ("A full \(hours)-hour shift brings \(money(eco.fullShiftEarnings)) toward \(noun).", nil)
+        }
+        let span: String
+        if minutes < 45 { span = "\(max(5, Int((minutes / 5).rounded()) * 5)) minutes" }
+        else {
+            let hours = Int((minutes / 60).rounded())
+            span = hours == 1 ? "an hour" : "\(hours) hours"
+        }
+        return ("In about \(span) away, Oren’s mill pays for \(noun).", minutes)
+    }
+
+    /// Asked once, after the first sled with Oren hired.
+    func offerReminder() {
+        guard eco.reminderChoice == nil, eco.isBuilt("helper1"), eco.campRewardsStatus().sledClaimed else { return }
+        hud.askReminder = true
+    }
+
+    private func chooseReminder(_ wanted: Bool) {
+        hud.askReminder = false
+        eco.setReminderChoice(wanted)
+        session.mark(wanted ? "reminder.on" : "reminder.off")
+        guard wanted else { return }
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        say("Oren", "Deal. I’ll send word when the mill has paid for your next build.")
+    }
+
+    /// One local notification per trip away, replaced on every exit.
+    private func scheduleMillReminder() {
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [Self.millReminderID])
+        guard eco.reminderChoice == true, let s = eco.currentStep else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "Frostwood"
+        content.sound = .default
+        // A build under way is the one reason to come back.
+        if let ready = eco.buildReadyAt, ready.timeIntervalSinceNow > 30 {
+            let noun = buildNoun(s)
+            content.body = "\(noun.prefix(1).capitalized + noun.dropFirst()) is finished. Come and see it!"
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: ready.timeIntervalSinceNow, repeats: false)
+            center.add(UNNotificationRequest(identifier: Self.millReminderID, content: content, trigger: trigger))
+            return
+        }
+        guard let need = eco.nextBuildShortfall, need > 0, let forecast = millForecast() else { return }
+        let delay: TimeInterval
+        if let minutes = forecast.minutes {
+            content.body = "Oren’s mill has paid for \(buildNoun(s)). Come build it!"
+            delay = max(10 * 60, minutes * 60 + 60)
+        } else {
+            content.body = "Oren’s shift is over. \(money(eco.fullShiftEarnings)) is waiting at the mill."
+            delay = TimeInterval(eco.campRewardsStatus().offlineCapHours * 3_600)
+        }
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false)
+        center.add(UNNotificationRequest(identifier: Self.millReminderID, content: content, trigger: trigger))
+    }
+
     private func buildWoodlot() {
-        for (i, p) in Site.woodlot.enumerated() {
-            let toCamp = simd_normalize(V2(0, 3) - p)
-            let t = Tree(pos: p, stand: p + toCamp * 1.25, yaw: Float(i) * 2.1 + 0.4, scale: i == 0 ? 0.97 : 0.85)
+        for (i, p) in Site.woodlot.enumerated() { addPine(p, index: i, grown: true) }
+    }
+
+    /// A pine that isn't grown yet sprouts through the regrow animation.
+    private func addPine(_ p: V2, index i: Int, grown: Bool) {
+        let toCamp = simd_normalize(V2(0, 3) - p)
+        let t = Tree(pos: p, stand: p + toCamp * 1.25, yaw: Float(i) * 2.1 + 0.4, scale: i == 0 ? 0.97 : 0.85)
+        if grown {
             t.entity = camp.place(RKKit.pine(variant: 0, harvestable: true), p.x, p.y, yaw: t.yaw, scale: t.scale, sink: 0.06)
             if let entity = t.entity { t.canopy = CampSolid(entity) }
-            trees.append(t)
+        } else {
+            t.alive = false
         }
+        trees.append(t)
     }
 
     #if DEBUG
@@ -484,6 +613,7 @@ final class RKGame {
     func update(_ dt: TimeInterval) {
         // The simulation pauses in sheets, but the sled and horn keep wall time.
         rewards.tick()
+        session.tick(dt)
         guard !rewards.presentingAd else { return }
         // The camp keeps real time even when the device draws slowly: a long
         // frame is simulated in short steps instead of being cut short.
@@ -519,7 +649,8 @@ final class RKGame {
                     health = Float(journey?.guardHP ?? 0) / Float(max(eco.expeditionGuardMaxHealth, 1))
                     charge = journey?.guardWarning?.progress
                 }
-                hud.clash = .init(point: point, health: clampf(health, 0, 1), charge: charge.map { clampf($0, 0, 1) })
+                hud.clash = .init(point: point, health: clampf(health, 0, 1), charge: charge.map { clampf($0, 0, 1) },
+                                  teach: fight?.teaching == true && fight?.windingUp == true)
             }
         } else if hud.clash != nil { hud.clash = nil }
         let chest = chief.rig.root.position + V3(0, 0.92, 0)
@@ -750,9 +881,9 @@ final class RKGame {
             nextSpawn = clock + Float(eco.villagerSpawnSeconds)
             spawnCustomer()
         }
-        if let h = hunter, eco.hunterAutomationUnlocked, clock >= nextHunt, !isBusy(h),
+        if let h = hunter, eco.campHunterActive, clock >= nextHunt, !isBusy(h),
            bears.contains(where: { $0.state == .roaming }) {
-            nextHunt = clock + Float(eco.hunterAutomationInterval)
+            nextHunt = clock + Float(eco.campHunterInterval)
             huntStep(h)
         }
         if bot, !driving { botStep() }
@@ -796,7 +927,7 @@ final class RKGame {
         let racks = e.frontierLevel(for: .secondCounter) > 0
         setSlot("counter", id: serve ? (racks ? "prp_counter_t2" : "prp_counter_t1") : nil,
                 at: Site.counter, animated: animated)
-        if !cooking {
+        if !cooking && !staffCooking {
             setSlot("cookstation", id: serve ? "prp_cookstation_idle" : nil, at: Site.cookstation,
                     yaw: Site.cookstationYaw, animated: animated)
         }
@@ -813,9 +944,15 @@ final class RKGame {
         setSlot("fenceR", id: far ? "far" : "near", at: far ? V2(7.0, 14.6) : V2(5.0, 13.2),
                 yaw: far ? -0.3 : -0.2, make: { _ in fence() })
 
+        if e.isBuilt("expand"), trees.count == Site.woodlot.count {
+            addPine(Site.expandPine, index: Site.woodlot.count, grown: !animated)
+        }
+
         // A project changes geometry immediately, even during its reveal animation.
         syncJourney()
         rebuildNavigation()
+        // A new mill or cookhouse puts its empty cash platform down at once.
+        refreshTills()
 
         // People and animals.
         chief.speed = metres(e.chiefSpeed)
@@ -996,12 +1133,26 @@ final class RKGame {
             stockNodes["counter"] = nil
             return
         }
-        fill("oven", count: oven, at: Site.ovenCrate, y: 0.7, z: 0, across: 0, stack: 0.2, most: 3)
-        fill("counter", count: counterMeals, at: Site.counter, y: 0.99, z: -0.42, across: 0.36, stack: 0, most: 4)
+        // Ads-style displays: the crate and the counter heap up with what is
+        // really waiting, a few rows high, so a full kitchen looks full.
+        fill("oven", count: oven, at: Site.ovenCrate, y: 0.7, z: 0, across: 0.19, perRow: 3,
+             lift: 0.15, most: 12)
+        fill("counter", count: counterMeals, at: Site.counter, y: 0.99, z: -0.42, across: 0.34, perRow: 4,
+             lift: 0.14, most: 12)
+        if kitchenCanopy == nil {
+            let canopy = CampCommerce.kitchenCanopy()
+            canopy.position = V3(Site.kitchenCanopy.x, camp.height(Site.kitchenCanopy.x, Site.kitchenCanopy.y),
+                                 Site.kitchenCanopy.y)
+            camp.root.addChild(canopy)
+            kitchenCanopy = canopy
+            pop(canopy, scale: 1)
+        }
     }
 
+    private var kitchenCanopy: Entity?
+
     private func fill(_ key: String, count: Int, at: V2, y: Float, z: Float,
-                      across: Float, stack: Float, most: Int) {
+                      across: Float, perRow: Int, lift: Float, most: Int) {
         let node: Entity
         if let n = stockNodes[key] {
             node = n
@@ -1012,9 +1163,14 @@ final class RKGame {
             camp.root.addChild(node)
             stockNodes[key] = node
         }
-        for i in 0..<min(count, most) {
+        let shown = min(count, most)
+        for i in 0..<shown {
             guard let e = RKAssets.model("res_meat_cooked") else { continue }
-            e.position = V3((Float(i) - Float(most - 1) / 2) * across, y + Float(i) * stack, z)
+            let row = i / perRow, col = i % perRow
+            // Each row is one shorter at most, so the heap reads as a pyramid.
+            let inRow = min(perRow, shown - row * perRow)
+            e.position = V3((Float(col) - Float(inRow - 1) / 2) * across, y + Float(row) * lift, z)
+            e.orientation = simd_quatf(angle: Float(i % 3) * 0.7, axis: V3(0, 1, 0))
             e.scale = SIMD3(repeating: 0.85)
             node.addChild(e)
         }
@@ -1163,7 +1319,12 @@ final class RKGame {
         // A paid project still finishes if the Chief steps off during the last
         // coin's flight, or the app was closed just after the payment was saved.
         if eco.currentPadHasAllRequirements {
-            if clock >= commerce.installment { finishConstruction(s) }
+            // From the Grand Cabin on, a paid project rises over real time.
+            if clock >= commerce.installment {
+                let wasWaiting = eco.buildReadyAt != nil
+                if eco.buildIsReady() { finishConstruction(s) }
+                else if !wasWaiting { startedTimedBuild(s) }
+            }
             return
         }
         guard !isBusy(chief), !driving, !hud.stick.active, !selling, !cooking,
@@ -1187,8 +1348,34 @@ final class RKGame {
         refreshHud()
     }
 
+    /// The last coin is in and the crew starts work. Say once how long it
+    /// takes and that a video (or today's free rush) can hurry it.
+    private func startedTimedBuild(_ s: BuildStep) {
+        session.mark("buildTimer.\(s.key)")
+        refreshScaffold()
+        RKSound.shared.play(.delivery)
+        let minutes = Int((eco.currentBuildSeconds / 60).rounded())
+        let span = minutes <= 1 ? "a minute" : "\(minutes) minutes"
+        if session.once("tip.buildTimer") {
+            say("Maren", "Paid! The crew needs \(span) to raise \(buildNoun(s)). Tap Speed up to rush it, or come back later.", hold: 9)
+        } else {
+            say("Maren", "Paid. \(buildNoun(s).prefix(1).capitalized + buildNoun(s).dropFirst()) will be ready in \(span).", hold: 6)
+        }
+        refreshHud()
+    }
+
+    /// A video or the free rush took time off the build under way.
+    func buildRushed(free: Bool) {
+        session.mark(free ? "buildRush.free" : "buildRush.ad")
+        RKSound.shared.play(.upgrade, volume: 0.5)
+        if haptics { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+        if let deck = camp.deck { harvestFX.assemble(at: deck.center, camp: camp) }
+        refreshHud()
+    }
+
     private func finishConstruction(_ s: BuildStep) {
         eco.completeCurrentPad()
+        session.mark("build.\(s.key)")
         refreshScaffold()
         hud.village.board.record(.build, 1)
         if haptics { UINotificationFeedbackGenerator().notificationOccurred(.success) }
@@ -1202,23 +1389,52 @@ final class RKGame {
         }
         syncWorld(animated: true)
         refreshPad()
+        if s.key == "helper2" {
+            // The Workshop opens now: the offcuts the lumberjacks left are
+            // already at the sawmill, so the first boards take one tap.
+            let shop = hud.village.workshop
+            _ = shop.deliverOffcuts(shop.offcuts)
+            if shop.stock(.wood) < 3 { shop.gather(wood: 3 - shop.stock(.wood)) }
+        }
+        if s.key == "helper1" { offerReminder() }
         let (name, line) = story(s)
-        say(name, line, hold: 8)
+        say(name, line, hold: 7)
+        if let next = reveal(s),
+           next.tab.map({ !hud.village.seenTabs.contains($0) }) ?? (eco.retirements == 0) {
+            after(0.5) { [weak self] in
+                guard let self, !self.onTrail else { return }
+                self.session.mark("reveal.\(s.key)")
+                self.sayNext(next.who, next.line, hold: 8)
+            }
+        }
         refreshHud()
+    }
+
+    /// A second line after a build that points at what it just opened: a tab
+    /// the player hasn't opened yet, or a new verb before the first retirement.
+    private func reveal(_ s: BuildStep) -> (who: String, line: String, tab: String?)? {
+        switch s.key {
+        case "fire": return ("Maren", "I pinned our first jobs on the camp board. Tap the map button at the top.", "Requests")
+        case "serve": return ("Maren", "Cook meat at the stove, then carry the meals to the counter.", nil)
+        case "expand": return ("Sela", "My map shows a pup stranded past the ridge. Open the village and tap Dogs.", "Dogs")
+        case "helper2": return ("Maren", "Their offcuts are stacked in the Workshop. Turn them into boards for the pier.", "Workshop")
+        case "hall": return ("Maren", "Meals sell for double in the Grand Cabin. Keep the stove busy.", nil)
+        default: return nil
+        }
     }
 
     private func story(_ s: BuildStep) -> (String, String) {
         switch s.key {
         case "fire": return ("Sela", "Someone saw our fire. My sled will be back in 20 minutes.")
-        case "hunt": return ("Tuk", "Bears follow the forest trails to our gate. Watch for tracks or use the Bear Horn.")
+        case "hunt": return ("Tuk", "Bears follow the forest trails to our gate. Walk out and meet one. Tap Dodge when it rears up.")
         case "serve": return ("Maren", "A cookhouse. Hunt, cook, and the trail will bring the hungry.")
         case "helper1": return ("Oren", "I'll work the mill while you're away. Up to 8 hours a shift.")
-        case "expand": return ("Sela", "The fence moves out. More ground, and more to keep.")
+        case "expand": return ("Tuk", "More ground, more bears. I'll hunt the second one and bring its meat to your stove.")
         case "helper2": return ("Maren", "Two on the saws. The pile grows on its own now.")
-        case "mega": return ("Maren", "A bigger pack. Fewer trips, more planks.")
+        case "mega": return ("Maren", "Bigger packs for the whole crew. The lumberjacks carry 8 planks a trip, and your axe is sharper.")
         case "hall": return ("Maren", "The Grand Cabin. Now it looks like a camp that means to stay.")
         case "server": return ("Maren", "I'll take the counter. You keep the fire and the hunt.")
-        case "runner": return ("Sela", "I'll run the meals. My legs are quicker than my maps.")
+        case "runner": return ("Sela", "I'll take the stove. I cook what Tuk and you bring in, and carry it to the counter.")
         default:
             guard let p = s.frontierProject else { return ("Maren", "The camp grows.") }
             if p == .auroraBeacon { return ("Tuk", "The storm never put them out. Someone did.") }
@@ -1236,7 +1452,20 @@ final class RKGame {
         after(hold) { [weak self] in
             guard let self, self.sayToken == tk else { return }
             self.hud.dialogue = nil
+            if self.onTrail { self.queuedLines.removeAll() }
+            if let next = self.queuedLines.first {
+                self.queuedLines.removeFirst()
+                self.say(next.name, next.line, hold: next.hold)
+            }
         }
+    }
+
+    /// Waits for the current line instead of replacing it, so a build's
+    /// story, its reveal and an unlock announced at the same moment all show.
+    func sayNext(_ name: String, _ line: String, hold: Float = 7) {
+        if hud.dialogue == nil { say(name, line, hold: hold); return }
+        guard queuedLines.count < 3, !queuedLines.contains(where: { $0.line == line }) else { return }
+        queuedLines.append((name, line, hold))
     }
 
     func money(_ v: Int) -> String { "$" + v.formatted(.number) }
@@ -1271,8 +1500,16 @@ final class RKGame {
     func refreshHud() {
         let village = hud.village
         village.decorate(camp)
-        let ready = village.board.readyCount
-        let badgeText = ready > 0 ? String(ready) : (village.dogs.count == 0 ? "!" : "")
+        let unlocks = campUnlocks
+        if !village.tracksSeenTabs {
+            // A camp from before tabs were tracked has already seen what it has.
+            let open = eco.step == 0 ? [] : Village.tabs.filter { unlocks.contains($0.unlock) }.map(\.name)
+            village.startTrackingTabs(alreadySeen: open)
+        }
+        if hud.unlocks != unlocks { hud.unlocks = unlocks }
+        let ready = unlocks.contains("requests") ? village.board.readyCount : 0
+        let fresh = village.hasUnseenTab(in: unlocks)
+        let badgeText = !unlocks.contains("village") ? "" : ready > 0 ? String(ready) : (fresh ? "!" : "")
         if hud.villageBadge != badgeText { hud.villageBadge = badgeText }
         dirty = false
         hudAt = clock
@@ -1291,8 +1528,11 @@ final class RKGame {
             ? "\(hud.village.workshop.landscape.name) · \(e.step)/\(Tuning.steps.count)"
             : "\(e.regionTitle) · \(e.frontierProjectNumber)/\(e.frontierProjectCount)")
         if !onTrail { put(&hud.objective, objectiveText()) }
+        let forecast = millForecast()?.text
+        if hud.millForecast != forecast { hud.millForecast = forecast }
         let work = suggestedWork()
         if hud.work != work { hud.work = work }
+        if work == .power { teachPowerChop() }
         let options = orders.filter { $0 != work }
         if hud.orders != options { hud.orders = options }
         let carried = planks + meat + chiefMeals
@@ -1307,9 +1547,13 @@ final class RKGame {
             let ready = canBuild(s)
             let trial = (e.frontierTrialActive && !e.frontierTrialProgress.isReady)
                 || (s.frontierProject == .openFrontier && journeyWork != nil)
-            let b = GameHUDModel.Project(title: s.title, paid: e.paidIntoCurrentPad,
+            var b = GameHUDModel.Project(title: s.title, paid: e.paidIntoCurrentPad,
                                         available: trial ? 0 : min(remaining, e.money),
                                         price: s.price, ready: ready)
+            if let ends = e.buildReadyAt, ends > Date() {
+                b.building = .init(ends: ends, total: e.currentBuildSeconds,
+                                   freeRush: e.freeRushAvailable())
+            }
             if hud.project != b { hud.project = b }
         } else if !onTrail, hud.project != nil {
             hud.project = nil
@@ -1335,6 +1579,32 @@ final class RKGame {
         saveInventory()
     }
 
+    /// Menus arrive as the payoff of builds instead of all at once. Camps
+    /// that already reached the frontier or retired see everything.
+    var campUnlocks: Set<String> {
+        let e = eco
+        let all: Set<String> = ["village", "requests", "dogs", "explore", "workshop", "yard", "legacy"]
+        if e.retirements > 0 || e.frontierStep > 0 || e.step >= Tuning.steps.count { return all }
+        var open: Set<String> = []
+        if e.isBuilt("fire") { open.formUnion(["village", "requests"]) }
+        if e.isBuilt("expand") || hud.village.dogs.count > 0 { open.formUnion(["village", "dogs", "explore"]) }
+        if e.isBuilt("helper2") { open.formUnion(["village", "workshop", "yard"]) }
+        return open
+    }
+
+    /// One pulse and one line the first time Power chop is offered, and once
+    /// more if the first three pines all came down the slow way.
+    private func teachPowerChop() {
+        guard eco.retirements == 0, eco.frontierStep == 0, eco.step <= 3,
+              session.count("powerChop") == 0 else { return }
+        let retry = session.count("tree.slow") >= 3
+        guard session.once("tip.power") || (retry && session.once("tip.power.again")) else { return }
+        say("Maren", "Tap Power chop to fell the whole pine in one swing.", hold: 6)
+        session.mark("tip.power")
+        hud.pulseWork = true
+        after(6) { [weak self] in self?.hud.pulseWork = false }
+    }
+
     private func objectiveText() -> String {
         guard let s = eco.currentStep else { return "" }
         if stationVisit.spot == .kitchen && oven > 0 && !cooking {
@@ -1346,7 +1616,12 @@ final class RKGame {
         if let deck = camp.deck, !onTrail, hud.clash == nil,
            !(eco.frontierTrialActive && !eco.frontierTrialProgress.isReady),
            !(s.frontierProject == .openFrontier && journeyWork != nil) {
-            if eco.currentPadHasAllRequirements { return "Finishing construction…" }
+            if eco.currentPadHasAllRequirements {
+                if let ready = eco.buildReadyAt, ready > Date() {
+                    return "Building · ready at \(ready.formatted(date: .omitted, time: .shortened))"
+                }
+                return "Finishing construction…"
+            }
             if commerce.arrival != nil && eco.money > 0 && !eco.padIsPaidOff { return "Funding · step off to pause" }
             if eco.money > 0 && !eco.padIsPaidOff {
                 let d = deck.center - chief.pos
@@ -1360,14 +1635,16 @@ final class RKGame {
         switch s.key {
         case "fire": return short ? "Sell planks to light the fire" : "Light the fire"
         case "hunt": return short ? "Sell planks, then unlock the hunt" : "Open the timberline to the hunt"
-        case "serve": return short ? "Hunt bears or sell planks" : "Build the cookhouse"
+        case "serve":
+            if !short { return "Build the cookhouse" }
+            return eco.chiefHasHunted ? "Sell planks to build the cookhouse" : "Try a hunt beyond the north gate"
         case "helper1": return "Hire a lumberjack for the mill"
-        case "expand": return "Move the fence out"
+        case "expand": return "More ground, and Tuk hunts too"
         case "helper2": return "Hire a second lumberjack"
-        case "mega": return "A bigger pack for the Chief"
+        case "mega": return "Bigger packs for the whole crew"
         case "hall": return "Raise the Grand Cabin"
         case "server": return "Put someone on the counter"
-        case "runner": return "Put someone on the meals"
+        case "runner": return "Hire a cook for the stove"
         default:
             if eco.frontierTrialActive, !eco.frontierTrialProgress.isReady {
                 let p = eco.frontierTrialProgress

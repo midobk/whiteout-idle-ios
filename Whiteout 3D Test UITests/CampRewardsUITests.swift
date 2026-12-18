@@ -33,10 +33,9 @@ final class CampRewardsUITests: XCTestCase {
         let receipt = app.buttons["millReceipt"]
         XCTAssertTrue(sled.waitForExistence(timeout: 90))
         XCTAssertTrue(receipt.waitForExistence(timeout: 15))
+        // The valley and workshops open with the second lumberjack.
         for control in ["valleyMap", "yardEnter"] {
-            let button = app.buttons[control]
-            XCTAssertTrue(button.exists)
-            XCTAssertGreaterThanOrEqual(receipt.frame.minY, button.frame.maxY)
+            XCTAssertFalse(app.buttons[control].exists, control)
         }
 
         let cash = app.staticTexts["cash"]
@@ -59,6 +58,11 @@ final class CampRewardsUITests: XCTestCase {
         XCTAssertFalse(app.buttons["claimSled"].waitForExistence(timeout: 2),
                        "The sled reward must not be claimable twice")
         app.buttons["closeSheet"].tap()
+        // With Oren hired, the first sled brings the one-time reminder offer.
+        let later = app.buttons["reminderNo"]
+        XCTAssertTrue(later.waitForExistence(timeout: 5))
+        later.tap()
+        XCTAssertFalse(later.waitForExistence(timeout: 2), "The reminder is offered once")
         XCTAssertTrue(sled.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(try XCTUnwrap(cashAmount(cash.label)), beforePreview + 12)
     }
@@ -86,7 +90,7 @@ final class CampRewardsUITests: XCTestCase {
     }
 
     private func watchVideo(result: String) {
-        launch("-newCamp", "-stage", "3", "-horn-ad-result", result)
+        launch("-newCamp", "-stage", "3", "-hornUsed", "-horn-ad-result", result)
 
         let work = app.buttons["work"]
         XCTAssertTrue(work.waitForExistence(timeout: 90))

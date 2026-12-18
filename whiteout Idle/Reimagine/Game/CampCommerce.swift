@@ -5,6 +5,7 @@ import simd
 @MainActor
 final class CampCommerce {
     var piles: [Economy.Till: Entity] = [:]
+    var pads: [Economy.Till: Entity] = [:]
     var balances: [Economy.Till: Int] = [:]
     var collector: RKActor?
     var porter: RKActor?
@@ -16,20 +17,120 @@ final class CampCommerce {
     var frame: Entity?
     var phase = -1
 
+    /// Where each till's cash pad sits. The lumber pad stands on open snow to
+    /// the right of the market, clear of the stall's own deck and of the
+    /// lumberjacks' selling spots, so it reads as its own platform.
     static func point(_ till: Economy.Till) -> V2 {
-        till == .lumber ? RKGame.Site.stallStands[0] : RKGame.Site.counterSide
+        till == .lumber ? RKGame.Site.lumberTill : RKGame.Site.counterSide
     }
 
-    static func bills(_ value: Int) -> Entity {
+    /// Pads sit square to what they serve: the lumber pad turns with the
+    /// market stall, the meal pad with the counter.
+    static func yaw(_ till: Economy.Till) -> Float {
+        till == .lumber ? RKGame.Site.stallYaw : 0
+    }
+
+    /// Width (across the stall) and depth of each pad, and how many bricks
+    /// sit side by side in one layer of its pile.
+    private static func size(_ till: Economy.Till) -> (width: Float, depth: Float, columns: Int) {
+        till == .lumber ? (2.3, 1.3, 3) : (1.62, 1.34, 2)
+    }
+
+    /// Top of the pad, where the first layer of bills rests.
+    static let padTop: Float = 0.14
+    private static let brickHeight: Float = 0.125
+    private static let layerPitch: Float = 0.135
+    /// Tall enough to read as a fortune, short of hiding the stall.
+    private static let maxLayers = 40
+
+    /// The permanent platform: a gold-rimmed green mat with a raised "$",
+    /// drawn once the till can receive cash and never removed after that.
+    static func pad(_ till: Economy.Till) -> Entity {
+        let (w, d, _) = size(till)
         let b = MeshBuilder()
-        b.box(1.34,0.09,1.12,r:0.04,at:0,0.06,0,color:solid(Pal.gold))
-        b.box(1.2,0.06,0.98,r:0.025,at:0,0.1,0,color:solid(Pal.woodDark))
-        for i in 0..<min(15, 1 + value / 4) {
-            let x = Float(i % 2) * 0.52 - 0.26
-            let y = Float(i / 2) * 0.145 + 0.21
-            let yaw = sin(Float(i)) * 0.14
-            b.box(0.47,0.129,0.78,r:0.024,at:x,y,0,ry:yaw,color:solid(Pal.c(i % 3 == 0 ? 0x21C778 : 0x75E49E)))
-            b.box(0.482,0.14,0.18,r:0.016,at:x,y,0,ry:yaw,color:solid(Pal.c(0xFFF1A3)))
+        b.box(w,0.08,d,r:0.05,at:0,0.04,0,color:solid(Pal.gold))
+        b.box(w - 0.18,0.05,d - 0.18,r:0.03,at:0,0.085,0,color:solid(Pal.c(0x1E7A4C)))
+        // A "$" read from the camera: far (top) bar at -z, near (bottom) at +z.
+        let glyph = solid(Pal.c(0xFFD54A))
+        let y: Float = 0.12
+        b.box(0.44,0.03,0.08,at:0,y,-0.3,color:glyph)      // top bar
+        b.box(0.08,0.03,0.34,at:-0.18,y,-0.15,color:glyph) // upper left
+        b.box(0.44,0.03,0.08,at:0,y,0,color:glyph)         // middle bar
+        b.box(0.08,0.03,0.34,at:0.18,y,0.15,color:glyph)   // lower right
+        b.box(0.44,0.03,0.08,at:0,y,0.3,color:glyph)       // bottom bar
+        b.box(0.06,0.03,0.86,at:0,y,0,color:glyph)         // stroke
+        return b.rkModel() ?? Entity()
+    }
+
+    /// A market-stall canopy over the stove, the meal crate and the counter,
+    /// with a meal sign on top, so the kitchen reads as one big food stand.
+    /// Built around `Site.kitchenCanopy`. It is scenery, not an obstacle:
+    /// both posts stand inside the stove's and the counter's own footprints.
+    static func kitchenCanopy() -> Entity {
+        let b = MeshBuilder()
+        let width: Float = 4.3, depth: Float = 1.2
+        let backY: Float = 2.6, frontY: Float = 2.3, midZ: Float = -0.15
+        let tilt = atan((backY - frontY) / depth)
+        func roofY(_ z: Float) -> Float { backY - (backY - frontY) * (z - (midZ - depth / 2)) / depth }
+        let stripes = 11
+        for i in 0..<stripes {
+            let x = (Float(i) + 0.5) / Float(stripes) * width - width / 2
+            let tone = i % 2 == 0 ? Pal.chiefRed : Pal.apron
+            b.box(width / Float(stripes) + 0.01, 0.06, depth, r: 0.02, at: x, (backY + frontY) / 2, midZ,
+                  rx: tilt, color: solid(tone))
+            // Scalloped valance along the front edge.
+            b.box(width / Float(stripes) - 0.03, 0.2, 0.04, r: 0.02, at: x, frontY - 0.1, midZ + depth / 2 + 0.02,
+                  color: solid(tone))
+        }
+        b.box(width + 0.08, 0.1, 0.12, r: 0.04, at: 0, backY + 0.02, midZ - depth / 2, color: solid(Pal.woodDark))
+        for post in [V2(-1.9, -0.4), V2(1.8, 0.1)] {
+            let h = roofY(post.y)
+            b.cyl(radius: 0.07, height: h, at: post.x, h / 2, post.y, color: solid(Pal.woodDark))
+        }
+        // Round sign above the ridge, facing the camera.
+        let signY = backY + 0.62
+        b.box(0.08, 0.5, 0.08, r: 0.02, at: 0, backY + 0.2, midZ - depth / 2, color: solid(Pal.woodDark))
+        b.cyl(radius: 0.58, height: 0.07, at: 0, signY, midZ - depth / 2 - 0.02, rx: .pi / 2, segments: 24,
+              color: solid(Pal.chiefRed))
+        b.cyl(radius: 0.49, height: 0.08, at: 0, signY, midZ - depth / 2 + 0.01, rx: .pi / 2, segments: 24,
+              color: solid(Pal.apron))
+        // A roast drumstick on the sign: brown meat, cream bone, two knobs.
+        let face = midZ - depth / 2 + 0.1
+        let meat = solid(Pal.c(0x9A4A22)), bone = solid(Pal.c(0xF6EBD2))
+        b.sphere(radius: 0.2, at: -0.1, signY + 0.07, face, sx: 1.25, sy: 1, sz: 0.5, color: meat)
+        b.cyl(radius: 0.05, height: 0.32, at: 0.15, signY - 0.12, face, rz: 0.85, color: bone)
+        b.sphere(radius: 0.07, at: 0.26, signY - 0.27, face, color: bone)
+        b.sphere(radius: 0.07, at: 0.33, signY - 0.2, face, color: bone)
+        return b.rkModel() ?? Entity()
+    }
+
+    /// One brick per $4 waiting. Each layer fills the pad edge to edge, two
+    /// rows deep, then the pile keeps growing straight up.
+    private static func bricks(_ value: Int, _ till: Economy.Till) -> Int {
+        let perLayer = size(till).columns * 2
+        return value > 0 ? min(maxLayers * perLayer, 1 + value / 4) : 0
+    }
+
+    /// Height of the pile's top above the ground, where landing bills aim.
+    static func pileTop(_ value: Int, till: Economy.Till) -> Float {
+        let perLayer = size(till).columns * 2
+        let layers = (bricks(value, till) + perLayer - 1) / perLayer
+        return padTop + Float(layers) * layerPitch + 0.05
+    }
+
+    static func bills(_ value: Int, till: Economy.Till) -> Entity {
+        let (w, d, columns) = size(till)
+        let pitchX = (w - 0.24) / Float(columns), pitchZ = (d - 0.24) / 2
+        let b = MeshBuilder()
+        for i in 0..<bricks(value, till) {
+            let slot = i % (columns * 2), layer = i / (columns * 2)
+            let x = (Float(slot % columns) - Float(columns - 1) / 2) * pitchX
+            let z = (slot < columns ? -0.5 : 0.5) * pitchZ
+            let y = padTop + brickHeight / 2 + Float(layer) * layerPitch
+            let yaw = sin(Float(i) * 1.7) * 0.05
+            b.box(pitchX - 0.07,brickHeight,pitchZ - 0.07,r:0.024,at:x,y,z,ry:yaw,
+                  color:solid(Pal.c(i % 3 == 0 ? 0x21C778 : 0x75E49E)))
+            b.box(0.15,brickHeight + 0.01,pitchZ - 0.058,r:0.016,at:x,y,z,ry:yaw,color:solid(Pal.c(0xFFF1A3)))
         }
         return b.rkModel() ?? Entity()
     }
@@ -86,18 +187,43 @@ extension RKGame {
         refreshScaffold()
     }
 
+    /// A till's platform stays on the ground from the moment something can pay
+    /// into it: the lumber till with the first lumberjack, the meal till with
+    /// the cookhouse. Only the bills on top come and go.
+    private func tillOpen(_ till: Economy.Till) -> Bool {
+        if eco.waiting(till) > 0 { return true }
+        return till == .lumber ? eco.isBuilt("helper1") : eco.isBuilt("serve")
+    }
+
     func refreshTills() {
         for till in Economy.Till.allCases {
-            let amount = eco.waiting(till)
+            let open = tillOpen(till)
+            let p = CampCommerce.point(till)
+            let yaw = CampCommerce.yaw(till)
+            if open, commerce.pads[till] == nil {
+                let pad = CampCommerce.pad(till)
+                camp.place(pad, p.x, p.y, yaw: yaw)
+                commerce.pads[till] = pad
+            }
+            let amount = open ? eco.waiting(till) : -1
             guard commerce.balances[till] != amount else { continue }
             commerce.balances[till] = amount
             commerce.piles.removeValue(forKey: till)?.removeFromParent()
-            guard amount > 0 else { continue }
-            let p = CampCommerce.point(till)
-            let pile = CampCommerce.bills(amount)
-            camp.place(pile,p.x,p.y)
+            guard open, amount > 0 else { continue }
+            let pile = CampCommerce.bills(amount, till: till)
+            camp.place(pile, p.x, p.y, yaw: yaw)
             commerce.piles[till] = pile
         }
+    }
+
+    /// Bills arc from a worker's hands onto the top of the till's pile, so
+    /// every payout visibly lands on its platform.
+    func flyCash(from p: V2, to till: Economy.Till) {
+        guard !onTrail else { return }
+        let q = CampCommerce.point(till)
+        let top = CampCommerce.pileTop(eco.waiting(till), till: till)
+        harvestFX.cash(from: V3(p.x, camp.height(p.x, p.y) + 1.2, p.y),
+                       to: V3(q.x, camp.height(q.x, q.y) + top, q.y), camp: camp)
     }
 
     private func bank(_ till: Economy.Till) {

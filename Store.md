@@ -43,6 +43,6 @@ The game opens directly into the camp. No account or network connection is requi
 
 ## Submission preparation
 
-Unlock hunting and open the Bear Horn beside the work controls. Where ads are available, each call requires one rewarded ad. Each completed ad adds one marked hunt. Calls can stack without a daily limit or cooldown. Regular hunts are always available without ads. Existing Brass Horn owners can restore their separate hunt bonuses in Settings. Those bonuses do not attract bears.
+Unlock hunting and open the Bear Horn beside the work controls. The first call is free, then one free call a day. Where ads are available, each further call requires one rewarded ad. Each call adds one marked hunt. Calls can stack without a daily limit or cooldown. Regular hunts are always available without ads. Existing Brass Horn owners can restore their separate hunt bonuses in Settings. Those bonuses do not attract bears.
 
 Confirm title availability, pricing, support contact, public privacy and support URLs, rights, age rating and App Store Connect disclosures. Capture the release build on supported devices with normal player progress. The development previews use isolated simulator saves.

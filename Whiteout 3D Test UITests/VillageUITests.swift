@@ -5,7 +5,8 @@ final class VillageUITests: XCTestCase {
     func testVillageRoundTrip() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-testCamp", "-newCamp"]
+        // Every village tab is open once the second lumberjack is hired.
+        app.launchArguments = ["-testCamp", "-newCamp", "-stage", "6"]
         func press(_ name: String, timeout: TimeInterval = 12) {
             let button = app.buttons[name].firstMatch
             XCTAssertTrue(button.waitForExistence(timeout: timeout), name)
@@ -21,7 +22,12 @@ final class VillageUITests: XCTestCase {
         press("village", timeout: 100)
         shot("Village")
         press("villageDogs")
-        press("Rescue Pip")
+        press("followMap")
+        press("trailAction", timeout: 20)
+        let pip = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Pip is safe'")).firstMatch
+        XCTAssertTrue(pip.waitForExistence(timeout: 25), "The first stop on the trail rescues Pip")
+        shot("Pip")
+        press("trailClose")
         press("Feed • 1 treat")
         shot("Dogs")
         press("villageWorkshop")

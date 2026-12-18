@@ -111,6 +111,7 @@ final class RKGameViewController: UIViewController {
         camp = RKCamp()
         let fixedLook = a.contains("-look")
         let bot = flag("-bot")
+        let botPower = bot && value("-bot", "1") == "power"
         #if DEBUG
         if !staticCamera, flag("-zoom") || flag("-orbit") {
             let zoom = Float(value("-zoom", "1")) ?? 1
@@ -126,6 +127,7 @@ final class RKGameViewController: UIViewController {
             let g = RKGame(stage: self.stage, camp: self.camp)
             g.fixedLook = fixedLook
             g.bot = bot
+            g.botPower = botPower
             g.staticCamera = staticCamera
             if !staticCamera { g.hud.stick.camera = self.stage }
             g.hud.stick.onCameraTakeover = { [weak g] in

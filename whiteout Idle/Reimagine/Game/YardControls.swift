@@ -13,10 +13,13 @@ private let frost = Color(hex: 0x7CEAC1)
 struct YardBar: View {
     @ObservedObject var m: GameHUDModel
     var body: some View {
+        let yardOpen = m.unlocks.contains("yard") || m.inYard || m.yardTarget != nil
         HStack(spacing: 6) {
-            Button { m.showValley = true } label: {
-                Label("Valley",systemImage:"map.fill")
-            }.foregroundStyle(frost).accessibilityIdentifier("valleyMap")
+            if yardOpen || m.unlocks.contains("explore") {
+                Button { m.showValley = true } label: {
+                    Label("Valley",systemImage:"map.fill")
+                }.foregroundStyle(frost).accessibilityIdentifier("valleyMap")
+            }
             if m.inYard || m.yardTarget != nil {
                 Button { m.onCamp?() } label: { Label("Camp",systemImage:"arrow.left") }
                     .accessibilityIdentifier("yardCamp")
@@ -38,9 +41,11 @@ struct YardBar: View {
                     }.accessibilityLabel("Track bear, \(m.bearDistance) from gate")
                     Spacer()
                 }
-                Button { m.onYard?(.make(.boards)) } label: {
-                    Label("Workshops  →",systemImage:"hammer.fill")
-                }.foregroundStyle(sun).accessibilityIdentifier("yardEnter")
+                if yardOpen {
+                    Button { m.onYard?(.make(.boards)) } label: {
+                        Label("Workshops  →",systemImage:"hammer.fill")
+                    }.foregroundStyle(sun).accessibilityIdentifier("yardEnter")
+                }
             }
         }
         .font(.system(size: 13,weight: .heavy,design: .rounded))

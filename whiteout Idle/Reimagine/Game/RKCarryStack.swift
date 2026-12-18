@@ -57,7 +57,9 @@ final class RKCarryStack {
 
     // Keep existing pieces in place. Only fresh pickups should bounce.
     func set(wood: Int = 0, raw: Int = 0, cooked: Int = 0) {
-        let limit = hero ? 10 : 3
+        // Helpers show their whole load (up to 8) so a Bigger Pack trip reads
+        // as twice the stack of an early one.
+        let limit = hero ? 10 : 8
         let total = wood + raw + cooked
         var wanted: [Kind] = []
         for (kind, count) in [(Kind.wood, wood), (.raw, raw), (.cooked, cooked)] where count > 0 {

@@ -40,7 +40,7 @@ final class CampProgressionUITests: XCTestCase {
         app.launch()
         let work = app.buttons["work"]
         XCTAssertTrue(work.waitForExistence(timeout: 90))
-        XCTAssertEqual(app.buttons["bag"].value as? String, "35 stations, 0 issues")
+        XCTAssertEqual(app.buttons["bag"].value as? String, "36 stations, 0 issues")
         waitFor(work, "Explore the pass")
         work.tap()
         for command in ["Open cache", "Challenge guard", "Open cache", "Challenge guard", "Open cache", "Claim"] {
